@@ -113,6 +113,10 @@ interface PostRepository : JpaRepository<Post, String> {
     @Query("update Post p set p.author.name = :name, p.author.profileImageUrl = :imageUrl where p.authorUserId = :userId")
     fun syncAuthorProfile(@Param("userId") userId: Long, @Param("name") name: String, @Param("imageUrl") imageUrl: String?): Int
 
+    /** 교인 전용 글 id 전체(숨김·삭제 포함, 오래된 순). 이미지 백필용. */
+    @Query("select p.id from Post p where p.visibility = 'MEMBERS' order by p.seq asc, p.id asc")
+    fun findMembersPostIds(): List<String>
+
     // sitemap 용 — 크롤러(비로그인) 대상이므로 교인만 공개(MEMBERS)는 제외한다.
     @Query("SELECT p.id FROM Post p WHERE p.hiddenAt IS NULL AND p.visibility = 'PUBLIC' ORDER BY p.seq DESC, p.id ASC")
     fun findIds(pageable: Pageable): Page<String>

@@ -1541,7 +1541,7 @@ export interface paths {
         };
         /**
          * 교인 전용 게시글 이미지 인증 서빙
-         * @description 교인만 공개(MEMBERS) 게시글의 이미지를 스트리밍한다. 로그인(승인 교인)만 접근 가능(SecurityConfig).
+         * @description 교인만 공개(MEMBERS) 게시글의 이미지를 내려준다. 로그인(승인 교인, SecurityConfig)했고 그 글을 볼 수 있는 사람만 접근 가능하다 — 숨김·삭제된 글의 이미지는 404.
          */
         get: operations["getMembersFile"];
         put?: never;

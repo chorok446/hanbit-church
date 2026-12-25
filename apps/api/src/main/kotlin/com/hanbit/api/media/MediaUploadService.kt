@@ -27,6 +27,17 @@ data class StoredPraiseFile(val filename: String, val kind: String)
 /** readPraiseFile 결과 — 인증 서빙용 파일 본문·content-type·인라인 여부(이미지=인라인, PDF=다운로드). */
 data class PraiseFileContent(val bytes: ByteArray, val contentType: String, val inline: Boolean)
 
+/**
+ * 게시글 URL 에서 알아본 업로드 이미지.
+ * [mediaId] 는 저장 파일명의 UUID, [membersOnly] 는 인증 서빙 주소인지, [ownHost] 는 이 서버의 공개 주소로 시작하는지.
+ */
+data class UploadedImageRef(
+    val mediaId: String,
+    val filename: String,
+    val membersOnly: Boolean,
+    val ownHost: Boolean,
+)
+
 @Service
 class MediaUploadService(
     @param:Value("\${app.upload.dir:uploads}") private val uploadDir: String,
@@ -172,18 +183,38 @@ class MediaUploadService(
     private fun resolvePraiseDir(): Path = resolveUploadDir().resolve(PRAISE_SUBDIR).also { Files.createDirectories(it) }
 
     /**
-     * 교인 전용(MEMBERS) 게시글 이미지 보호 — 공개 정적 경로(/uploads/{name})의 로컬 업로드 파일을
-     * 전용 하위 디렉터리(members/)로 옮기고 인증 서빙 URL(/api/media/members/{name})로 재작성한다.
-     * 썸네일({id}.thumb.jpg)도 함께 옮긴다. 외부 URL·이미 보호된 URL 은 그대로 반환하므로
-     * 수정 왕복(클라이언트가 기존 URL 을 되돌려 보내는 경우)에도 멱등하다.
+     * 게시글에 적힌 URL 이 업로드 이미지 경로(/uploads/{name}, /api/media/members/{name})면 파일 정보를 뽑는다.
+     * 아니면 null. 쿼리스트링·호스트 대소문자·썸네일 주소로 적어도 같은 이미지로 알아본다 —
+     * 정확히 일치하는 주소만 보호하면 표기만 다른 주소의 파일이 공개 폴더에 남는다.
      */
-    fun protectMembersImageUrl(url: String): String {
-        val base = publicBaseUrl.trim().trimEnd('/')
-        val filename = url.removePrefix("$base/uploads/")
-        if (filename == url || !SAFE_MEMBERS_ORIGINAL_FILENAME.matches(filename)) return url
-        moveToMembersIfPresent(filename)
-        moveToMembersIfPresent(filename.substringBeforeLast('.') + THUMB_SUFFIX)
-        return "$base/api/media/members/$filename"
+    fun parseUploadedImageUrl(url: String): UploadedImageRef? {
+        val match = UPLOADED_IMAGE_URL.matchEntire(url.trim()) ?: return null
+        val (base, dir, filename, mediaId) = match.destructured
+        return UploadedImageRef(
+            mediaId = mediaId.lowercase(),
+            filename = filename.lowercase(),
+            membersOnly = !dir.equals("uploads", ignoreCase = true),
+            ownHost = base.equals(publicBaseUrl.trim().trimEnd('/'), ignoreCase = true),
+        )
+    }
+
+    fun membersImageUrl(ref: UploadedImageRef): String =
+        "${publicBaseUrl.trim().trimEnd('/')}/api/media/members/${ref.filename}"
+
+    /** 인증 서빙 파일명에서 이미지 id 를 뽑는다. 허용 패턴이 아니면 null. */
+    fun membersMediaId(filename: String): String? =
+        if (SAFE_MEMBERS_FILENAME.matches(filename)) filename.substringBefore('.') else null
+
+    /** 공개 폴더나 members/ 에 이 id 의 원본이 있는지. */
+    fun hasUploadedImage(mediaId: String): Boolean =
+        MEMBERS_ORIGINAL_EXTENSIONS.any { ext ->
+            Files.isRegularFile(resolveUploadDir().resolve("$mediaId.$ext")) ||
+                Files.isRegularFile(resolveMembersDir().resolve("$mediaId.$ext"))
+        }
+
+    /** 원본과 썸네일을 공개 폴더에서 members/ 로 옮긴다. 이미 옮겼으면 아무 일도 하지 않는다. */
+    fun moveToMembers(mediaId: String) {
+        (MEMBERS_ORIGINAL_EXTENSIONS.map { ".$it" } + THUMB_SUFFIX).forEach { moveToMembersIfPresent(mediaId + it) }
     }
 
     private fun moveToMembersIfPresent(filename: String) {
@@ -389,9 +420,14 @@ class MediaUploadService(
         /** 교인 전용 게시글 이미지 하위 디렉터리. 공개 정적 uploads 핸들러와 별개로 인증 서빙만 접근한다. */
         internal const val MEMBERS_SUBDIR = "members"
 
-        /** members/ 로 옮길 원본 파일명 패턴 — store() 가 만드는 UUID.이미지확장자. */
-        internal val SAFE_MEMBERS_ORIGINAL_FILENAME =
-            Regex("^[0-9a-fA-F-]{36}\\.(jpg|jpeg|png|webp)$")
+        /** store() 가 만드는 원본 이미지 확장자. */
+        private val MEMBERS_ORIGINAL_EXTENSIONS = listOf("jpg", "jpeg", "png", "webp")
+
+        /** 업로드 이미지 URL — 그룹은 (호스트까지의 base, 폴더, 파일명, UUID). 쿼리·프래그먼트는 무시한다. */
+        private val UPLOADED_IMAGE_URL = Regex(
+            "^(https?://[^?#]+?)/(uploads|api/media/members)/(([0-9a-f-]{36})(?:\\.thumb)?\\.(?:jpg|jpeg|png|webp))(?:[?#].*)?$",
+            RegexOption.IGNORE_CASE,
+        )
 
         /** 인증 서빙 허용 파일명 패턴 — 원본 + 썸네일({id}.thumb.jpg). 경로 탐색 방지. */
         internal val SAFE_MEMBERS_FILENAME =
