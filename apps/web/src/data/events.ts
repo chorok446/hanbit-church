@@ -16,20 +16,6 @@ export type EventDateRangeFilters = {
   runStartTo: string;
 };
 
-export type EventSearchParams = {
-  q?: string;
-  status?: EventStatus;
-  recruitState?: EventRecruitState;
-  availableOnly?: boolean;
-  sort?: EventSearchSort;
-  page?: number;
-  size?: number;
-  recruitEndFrom?: string;
-  recruitEndTo?: string;
-  runStartFrom?: string;
-  runStartTo?: string;
-};
-
 export type EventDateRangeField = keyof EventDateRangeFilters;
 
 export const EMPTY_EVENT_DATE_RANGE_FILTERS: EventDateRangeFilters = {

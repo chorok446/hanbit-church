@@ -40,14 +40,7 @@ export type CalendarEvent = {
 };
 
 // 관리자가 직접 등록하는 수동 일정(절기 행사·심방·새가족 환영회 등).
-// 백엔드 ManualCalendarEvent(/api/calendar 공개 조회, /api/admin/calendar CRUD)와 1:1 대응.
-export type ManualCalendarEvent = Omit<CalendarEvent, "source" | "sourceId" | "isRecurring"> & {
-  source: "manual";
-  /** 작성 관리자 표시명 (감사 로그용). */
-  createdBy?: string;
-};
-
-/** 백엔드 ManualCalendarEventResponse. */
+// 백엔드 ManualCalendarEventResponse(/api/calendar 공개 조회, /api/admin/calendar CRUD)와 1:1 대응.
 export type ManualCalendarEventResponse = {
   id: string;
   title: string;

@@ -18,14 +18,3 @@ export function maskPhone(phone: string): string {
   if (digits.length > 4) return `${digits.slice(0, -4)}****`;
   return "****";
 }
-
-/**
- * IP 표시 마스킹: 마지막 옥텟을 가린다. "203.0.113.42" → "203.0.113.*".
- * IPv6 등 점 4개 형식이 아니면 뒤쪽 절반을 가린다.
- */
-export function maskIp(ip: string): string {
-  const parts = ip.split(".");
-  if (parts.length === 4) return `${parts.slice(0, 3).join(".")}.*`;
-  const keep = Math.ceil(ip.length / 2);
-  return `${ip.slice(0, keep)}${"*".repeat(Math.max(1, ip.length - keep))}`;
-}

@@ -57,5 +57,3 @@ export function mergeRichBodyForEditor(text: string, images: string[]): string {
 export function mergeEventBodyForEditor(paragraphs: string[], images: string[]): string {
   return mergeRichBodyForEditor(paragraphs.join("\n\n"), images);
 }
-
-export const splitEventBodyHtml = splitRichBodyHtml;

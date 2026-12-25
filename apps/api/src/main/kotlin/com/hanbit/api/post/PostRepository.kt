@@ -64,8 +64,6 @@ interface PostRepository : JpaRepository<Post, String> {
     // 비로그인 공개 목록 — 교인만 공개(MEMBERS)를 WHERE 로 제외해 LIMIT 슬라이스가 정확하다(인메모리 후필터 제거).
     fun findByHiddenAtIsNullAndVisibility(visibility: String, pageable: Pageable): Page<Post>
 
-    fun findByAuthorUserIdAndHiddenAtIsNull(authorUserId: Long, pageable: Pageable): Page<Post>
-
     // 공개 프로필용 — 익명 기도제목은 프로필 목록·게시글 수에서 제외해 작성자 연결을 차단한다.
     fun findByAuthorUserIdAndAnonymousFalseAndHiddenAtIsNull(authorUserId: Long, pageable: Pageable): Page<Post>
 

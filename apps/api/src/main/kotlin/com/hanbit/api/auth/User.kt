@@ -88,10 +88,4 @@ enum class UserRole {
     MINISTRY,
     NEW_FAMILY,
     CONTENT,
-    ;
-
-    companion object {
-        /** 관리자 화면(/admin)에 들어올 수 있는 스태프 역할. */
-        val STAFF = setOf(ADMIN, OPERATOR, MINISTRY, NEW_FAMILY, CONTENT)
-    }
 }

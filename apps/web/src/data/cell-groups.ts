@@ -132,11 +132,6 @@ export function fetchCellGroups(): Promise<CellGroupSummary[]> {
   return apiGet<CellGroupSummary[]>("/api/cell-groups");
 }
 
-/** 내가 속한(멤버·리더) 목장. */
-export function fetchMyCellGroups(): Promise<CellGroupSummary[]> {
-  return apiGet<CellGroupSummary[]>("/api/cell-groups/mine");
-}
-
 /** 목장 상세 — 정보·로스터·모임. 권한 없으면 403(ApiError). */
 export function fetchCellGroup(id: string): Promise<CellGroupDetail> {
   return apiGet<CellGroupDetail>(`/api/cell-groups/${encodeURIComponent(id)}`);
