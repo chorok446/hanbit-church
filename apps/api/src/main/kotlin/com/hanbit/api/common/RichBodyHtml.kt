@@ -2,12 +2,12 @@ package com.hanbit.api.common
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import org.jsoup.safety.Cleaner
 import org.jsoup.safety.Safelist
 import java.net.URI
 
-private val imgSrcPattern = Regex("""<img[^>]+src=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
-private val imgTagPattern = Regex("""<img[^>]*>""", RegexOption.IGNORE_CASE)
-private val emptyParagraphPattern = Regex("""<p>(?:\s|&nbsp;|<br\s*/?>)*</p>""", RegexOption.IGNORE_CASE)
+/** HTML 에서 `<` 뒤에 이 글자가 와야 태그·주석이 열린다. 제어문자와 글 끝도 안전하게 포함한다. */
+private val tagOpenerPattern = Regex("""<(?:[a-zA-Z/!?\p{Cntrl}]|\z)""")
 
 /**
  * 저장용 본문 HTML 허용 목록. 프론트 sanitize-rich-html.ts 의 DOMPurify 허용 태그를 미러링한다
@@ -31,13 +31,16 @@ fun sanitizeRichBodyHtml(html: String): String =
 
 /** img 제거 후 남는 빈 문단을 정리한다. */
 fun cleanEmptyRichParagraphs(html: String): String {
-    var next = html.trim()
-    var prev = ""
-    while (next != prev) {
-        prev = next
-        next = emptyParagraphPattern.replace(next, "").trim()
-    }
-    return next
+    val document = Jsoup.parseBodyFragment(html).outputSettings(richBodyOutputSettings)
+    removeEmptyParagraphs(document)
+    return document.body().html().trim()
+}
+
+/** 공백(&nbsp; 포함)과 br 만 있는 p 를 지운다. */
+private fun removeEmptyParagraphs(document: Document) {
+    document.select("p")
+        .filter { p -> p.children().all { it.normalName() == "br" } && p.wholeText().isBlank() }
+        .forEach { it.remove() }
 }
 
 /**
@@ -57,16 +60,26 @@ fun isAllowedImageUrl(url: String): Boolean {
     }
 }
 
-/** 본문 HTML 에서 갤러리용 이미지 URL 을 분리한다. 추적 픽셀 방어로 https(로컬 http 예외) 만 남긴다. */
+/**
+ * 본문 HTML 에서 갤러리용 이미지 URL 을 분리한다. 추적 픽셀 방어로 https(로컬 http 예외) 만 남긴다.
+ * 정규식 대신 정화와 같은 파서로 img 를 찾아, 따옴표·엔티티·속성 순서에 따라 결과가 어긋나지 않게 한다.
+ *
+ * 태그가 열릴 수 없는 글은 그대로 돌려준다. 프론트 PostText 는 태그 없는 본문을 HTML 이 아니라 글자로 그리므로,
+ * 정화하면서 이스케이프하면 "Q&A" 가 "Q&amp;A" 로 보인다. 이런 글은 HTML 에 그대로 넣어도 실행되지 않는다.
+ */
 fun splitRichBodyHtml(body: String): Pair<String, List<String>> {
-    val images = imgSrcPattern
-        .findAll(body)
-        .map { it.groupValues[1].trim() }
-        .filter { it.isNotBlank() && isAllowedImageUrl(it) }
+    if (!tagOpenerPattern.containsMatchIn(body)) return body.trim() to emptyList()
+
+    val document = Jsoup.parseBodyFragment(body)
+    val imageElements = document.select("img")
+    val images = imageElements
+        .map { it.attr("src").trim() }
+        .filter { isAllowedImageUrl(it) }
         .distinct()
-        .toList()
+    imageElements.remove()
+
     // img 제거 후 남은 서식 HTML 을 서버측에서 정화한다(저장 값 자체를 안전하게).
-    val sanitized = sanitizeRichBodyHtml(body.replace(imgTagPattern, ""))
-    val withoutImages = cleanEmptyRichParagraphs(sanitized)
-    return withoutImages to images
+    val cleaned = Cleaner(richBodySafelist).clean(document).outputSettings(richBodyOutputSettings)
+    removeEmptyParagraphs(cleaned)
+    return cleaned.body().html().trim() to images
 }
