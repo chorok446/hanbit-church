@@ -3,7 +3,7 @@ plugins {
 	kotlin("kapt") version "2.4.10"
 	kotlin("plugin.spring") version "2.4.10"
 	kotlin("plugin.jpa") version "2.4.10"
-	id("org.springframework.boot") version "4.1.1"
+	id("org.springframework.boot") version "4.1.4"
 	id("io.spring.dependency-management") version "1.1.7"
 }
 
@@ -19,10 +19,6 @@ java {
 repositories {
 	mavenCentral()
 }
-
-// Boot 4.1.1의 Tomcat 11.0.24에 남은 보안 패치(CVE-2026-65182 등).
-// embed-core/el/websocket을 함께 정렬한다. Boot BOM이 11.0.25 이상이면 재감사 후 제거.
-extra["tomcat.version"] = "11.0.25"
 
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
