@@ -2,6 +2,29 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
+  "@sentry/cli": true
   esbuild: true
   sharp: true
   unrs-resolver: true
+# 미검토 의존성 설치 스크립트는 실패 처리한다(pnpm 11 기본값을 명시).
+strictDepBuilds: true
+# PostCSS sourceMappingURL 파일 읽기 취약점(GHSA-fxqj-rqcc-2cmp) 패치 하한.
+overrides:
+  "postcss@<8.5.23": "^8.5.23"
+  # @redocly/openapi-core의 4.2.0 고정 때문에 남는 YAML DoS(GHSA-2883-xcg3-v3hh).
+  "js-yaml@>=4.0.0 <4.3.2": "^4.3.2"
+  # 2026-12-25 pnpm audit(high+) 대응 — 취약 범위에만 패치 하한을 적용한다.
+  "cross-spawn@<7.1.1": "^7.1.1"
+  "vite@<8.1.7": "^8.1.7"
+  "undici@>=7.0.0 <7.30.1": "^7.30.1"
+  "undici@>=8.0.0 <8.12.2": "^8.12.2"
+  "brace-expansion@<1.1.20": "^1.1.20"
+  "brace-expansion@>=2.0.0 <2.1.6": "^2.1.6"
+  "brace-expansion@>=4.0.0 <5.0.11": "^5.0.11"
+  "source-map-js@>=1.0.0 <1.2.2": "^1.2.2"
+  "zod@>=4.0.0 <4.6.6": "^4.6.6"
+  "dompurify@<3.5.0": "^3.5.0"
+  "parse5@>=7.0.0 <8.1.1": "^8.1.1"
+  "es-toolkit@>=1.26.0 <1.53.1": "^1.53.1"
+  "semver@>=6.0.0 <6.3.2": "^6.3.2"
+  "semver@>=7.0.0 <7.8.6": "^7.8.6"

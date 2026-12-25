@@ -22,6 +22,13 @@ export function isStaffRole(role: string | null | undefined): boolean {
   return STAFF_ROLES.includes(role as StaffRole);
 }
 
+/** 목장(소그룹) 매니저 — 그룹·로스터를 관리하는 사역 스태프. 백엔드 CellGroupAccess.MANAGER_ROLES 와 1:1. */
+export const CELL_GROUP_MANAGER_ROLES: UserRole[] = ["ADMIN", "OPERATOR", "MINISTRY"];
+
+export function isCellGroupManager(role: string | null | undefined): boolean {
+  return CELL_GROUP_MANAGER_ROLES.includes(role as UserRole);
+}
+
 export type AdminPermissions = {
   /** 신고 검토·처리 (최고 관리자·운영자) */
   canManageReports: boolean;
@@ -37,6 +44,8 @@ export type AdminPermissions = {
   canManageContent: boolean;
   /** 행사 개설·관리 (최고 관리자·운영자·사역 담당자) */
   canManageEvents: boolean;
+  /** 교회 일정(수동 등록) 관리 (최고 관리자·운영자) */
+  canManageCalendar: boolean;
 };
 
 const NONE_GRANTED: AdminPermissions = {
@@ -47,6 +56,7 @@ const NONE_GRANTED: AdminPermissions = {
   canViewAuditLog: false,
   canManageContent: false,
   canManageEvents: false,
+  canManageCalendar: false,
 };
 
 /** 역할 → 권한 매핑. 백엔드 SecurityConfig·PostService 정책과 동일하게 유지할 것. */
@@ -59,6 +69,7 @@ export const rolePermissions: Record<UserRole, AdminPermissions> = {
     canViewAuditLog: true,
     canManageContent: true,
     canManageEvents: true,
+    canManageCalendar: true,
   },
   OPERATOR: {
     ...NONE_GRANTED,
@@ -68,6 +79,7 @@ export const rolePermissions: Record<UserRole, AdminPermissions> = {
     canManageNewFamily: true,
     canManageContent: true,
     canManageEvents: true,
+    canManageCalendar: true,
   },
   MINISTRY: { ...NONE_GRANTED, canManageEvents: true },
   NEW_FAMILY: { ...NONE_GRANTED, canManageNewFamily: true },
@@ -77,5 +89,7 @@ export const rolePermissions: Record<UserRole, AdminPermissions> = {
 
 /** 프로필 role 문자열에서 권한을 얻는다(로딩 중·비로그인·모르는 값은 권한 없음). */
 export function getAdminPermissions(role: string | null | undefined): AdminPermissions {
-  return rolePermissions[(role as UserRole) in rolePermissions ? (role as UserRole) : "USER"];
+  // own property 만 인정한다 — `in` 은 프로토타입 체인("toString" 등)까지 잡아 상속 함수를 반환해 버린다.
+  const known = role != null && Object.prototype.hasOwnProperty.call(rolePermissions, role);
+  return known ? rolePermissions[role as UserRole] : rolePermissions.USER;
 }

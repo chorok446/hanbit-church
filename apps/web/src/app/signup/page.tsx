@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Lock, User, Check, ArrowRight } from "lucide-react";
+import { Mail, Lock, User, Check, Circle, ArrowRight, Loader2 } from "lucide-react";
 import { AuthShell, FieldInput } from "@/components/auth-shell";
 import { apiPost, ApiError } from "@/lib/api";
 import { setSession } from "@/lib/auth";
@@ -15,10 +15,13 @@ type SignupResponse =
   | { pendingApproval: true; name: string };
 
 function Rule({ ok, label }: { ok: boolean; label: string }) {
+  // 색만으로 충족 여부를 표시하지 않는다(색각 이상·저시력 대비): 아이콘 모양(채운 체크 vs 빈 원)과
+  // 스크린리더용 텍스트로도 상태를 전달한다. 충족 색은 대비 통과하는 --accent-strong.
   return (
-    <div className="flex items-center gap-1.5 text-[12px]" style={{ color: ok ? "var(--accent)" : "rgba(var(--ink-rgb), 0.4)" }}>
-      <Check size={14} />
-      {label}
+    <div className="flex items-center gap-1.5 text-[12px]" style={{ color: ok ? "var(--accent-strong)" : "rgba(var(--ink-rgb), 0.6)" }}>
+      {ok ? <Check size={14} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />}
+      <span>{label}</span>
+      <span className="sr-only">{ok ? "충족" : "미충족"}</span>
     </div>
   );
 }
@@ -32,9 +35,13 @@ export default function SignupPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [pendingName, setPendingName] = useState<string | null>(null);
+  // 법정 확인 — 만 14세 미만은 법정대리인 동의 없이 가입 불가(개인정보보호법 제22조의2).
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
 
   const passwordPolicy = getPasswordPolicyState(password);
-  const canSubmit = isValidEmail(email) && passwordPolicy.valid && password === passwordConfirm && nickname.trim();
+  const canSubmit =
+    isValidEmail(email) && passwordPolicy.valid && password === passwordConfirm && nickname.trim() &&
+    ageConfirmed;
 
   const submit = async () => {
     if (!canSubmit || submitting) return;
@@ -64,13 +71,12 @@ export default function SignupPage() {
             <br />
             관리자 승인이 완료되면 로그인하실 수 있어요.
           </p>
-          <p className="text-[13px] leading-6" style={{ color: "rgba(var(--ink-rgb), 0.6)" }}>
+          <p className="text-[13px] leading-6" style={{ color: "rgba(var(--ink-rgb), 0.72)" }}>
             승인 여부는 교회 사무실을 통해 안내드립니다. 문의가 필요하시면 교회로 연락해 주세요.
           </p>
           <Link
             href="/"
-            className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 font-medium"
-            style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+            className="cta-solid inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 font-medium"
           >
             홈으로 <ArrowRight size={16} aria-hidden="true" />
           </Link>
@@ -84,9 +90,9 @@ export default function SignupPage() {
       subtitle="Join the journey"
       title="회원가입"
       footer={
-        <p className="text-center text-[14px] mt-4" style={{ color: "rgba(var(--ink-rgb), 0.7)" }}>
+        <p className="text-center text-[14px] mt-4" style={{ color: "rgba(var(--ink-rgb), 0.8)" }}>
           이미 계정이 있으신가요?{" "}
-          <Link href="/login" className="underline" style={{ color: "var(--accent)" }}>
+          <Link href="/login" className="underline" style={{ color: "var(--accent-strong)" }}>
             로그인
           </Link>
         </p>
@@ -124,13 +130,39 @@ export default function SignupPage() {
           교우 확인을 위해 실명으로 가입해 주세요. 가입 후 관리자 승인이 완료되면 이용하실 수 있습니다.
         </p>
 
+        <div
+          className="space-y-2.5 rounded-xl border px-4 py-3.5"
+          style={{ background: "var(--card)", borderColor: "rgba(var(--ink-rgb), 0.22)" }}
+        >
+          <label className="flex cursor-pointer items-start gap-2.5 text-[13px]" style={{ color: "rgba(var(--ink-rgb), 0.8)" }}>
+            <input
+              type="checkbox"
+              checked={ageConfirmed}
+              onChange={(e) => setAgeConfirmed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+            />
+            <span>(필수) 만 14세 이상입니다.</span>
+          </label>
+          <p className="pl-6.5 text-[12px] leading-5" style={{ color: "rgba(var(--ink-rgb), 0.55)" }}>
+            개인정보 처리에 관한 사항은{" "}
+            <Link href="/privacy" target="_blank" className="underline" style={{ color: "var(--accent-strong)" }}>
+              개인정보처리방침
+            </Link>
+            을 확인해 주세요.
+          </p>
+        </div>
+
         <button
           type="submit"
           disabled={submitting || !canSubmit}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 font-medium transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 disabled:opacity-40 motion-reduce:transform-none"
-          style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+          className="cta-solid mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 font-medium transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 disabled:opacity-55 motion-reduce:transform-none"
         >
-          {submitting ? "가입 중…" : "회원가입"} <ArrowRight size={16} aria-hidden="true" />
+          {submitting ? "가입 중…" : "회원가입"}
+          {submitting ? (
+            <Loader2 className="animate-spin" size={16} aria-hidden="true" />
+          ) : (
+            <ArrowRight size={16} aria-hidden="true" />
+          )}
         </button>
       </form>
     </AuthShell>

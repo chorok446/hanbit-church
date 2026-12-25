@@ -1,13 +1,13 @@
 plugins {
-	kotlin("jvm") version "2.4.0"
-	kotlin("kapt") version "2.4.0"
-	kotlin("plugin.spring") version "2.4.0"
-	kotlin("plugin.jpa") version "2.4.0"
-	id("org.springframework.boot") version "4.1.0"
+	kotlin("jvm") version "2.4.10"
+	kotlin("kapt") version "2.4.10"
+	kotlin("plugin.spring") version "2.4.10"
+	kotlin("plugin.jpa") version "2.4.10"
+	id("org.springframework.boot") version "4.1.4"
 	id("io.spring.dependency-management") version "1.1.7"
 }
 
-group = "com.dasida"
+group = "com.hanbit"
 version = "0.0.1-SNAPSHOT"
 
 java {
@@ -22,6 +22,8 @@ repositories {
 
 dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
+	// Prometheus 메트릭(/actuator/prometheus). 버전은 Boot BOM 관리.
+	implementation("io.micrometer:micrometer-registry-prometheus")
 	implementation("org.springframework.boot:spring-boot-starter-web")
 	implementation("org.springframework.boot:spring-boot-starter-websocket")
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
@@ -38,14 +40,21 @@ dependencies {
 	// [spike] Boot 4.1(Spring 7) 대응으로 springdoc 3.x 라인으로 상향. springdoc 3.0.3 은
 	// Spring Framework 7 / Servlet 6.1 기준이며, 이전 2.8.x 는 Boot 3.5 기준이었다.
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3")
-	implementation("io.github.openfeign.querydsl:querydsl-jpa:7.4.0")
-	kapt("io.github.openfeign.querydsl:querydsl-apt:7.4.0:jpa")
+	implementation("io.github.openfeign.querydsl:querydsl-jpa:7.5")
+	kapt("io.github.openfeign.querydsl:querydsl-apt:7.5:jpa")
 	kapt("jakarta.persistence:jakarta.persistence-api")
 	kapt("jakarta.annotation:jakarta.annotation-api")
 	// JWT (jjwt)
 	implementation("io.jsonwebtoken:jjwt-api:0.13.0")
 	runtimeOnly("io.jsonwebtoken:jjwt-impl:0.13.0")
 	runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.13.0")
+	// 리치 본문 HTML 서버측 정화(저장 시점). 프론트 DOMPurify 와 이중 방어.
+	implementation("org.jsoup:jsoup:1.24.1")
+	// Sentry 에러 추적. SENTRY_DSN 미설정(기본)이면 SDK 비활성 — 로컬/CI 무영향.
+	// sentry-spring-boot-4 는 Boot 4(Spring 7) 전용 모듈(starter-jakarta 는 Boot 3 용).
+	implementation(platform("io.sentry:sentry-bom:8.50.1"))
+	implementation("io.sentry:sentry-spring-boot-4")
+	implementation("io.sentry:sentry-logback")
 	runtimeOnly("com.mysql:mysql-connector-j")
 	testImplementation("org.springframework.boot:spring-boot-starter-test")
 	// [spike] Boot 4 에서 test slice(@AutoConfigureMockMvc/MockMvc)가 기술별 모듈로 분리됨.

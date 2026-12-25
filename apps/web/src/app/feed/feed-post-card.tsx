@@ -1,26 +1,27 @@
 "use client";
 
 import { toast } from "sonner";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import { Bookmark, Heart, MessageCircle, Send } from "lucide-react";
+import { Bookmark, Heart, Loader2, MessageCircle, Send } from "lucide-react";
+import { useTilt } from "@/lib/use-tilt";
 import { apiGet, apiPost, apiDelete, ApiError } from "@/lib/api";
 import { clearSession, getSessionId } from "@/lib/auth";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { Avatar } from "@/components/avatar";
+import { IconPop } from "@/components/icon-pop";
 import { AuthorHeader } from "@/components/author-header";
 import { FallbackImage } from "@/components/fallback-image";
 import { PostPreview } from "@/components/post-text";
 import { ShareButton } from "@/components/share-button";
 import { TagLink } from "@/components/tag-link";
-import { isAdminOnlyCategory, postCategoryBadge, type Post, type PostComment } from "@/data/posts";
+import { isAdminOnlyCategory, postCategoryBadge, postTimeLabel, type Post, type PostComment } from "@/data/posts";
 
 const MAX_COMMENT_LENGTH = 500;
 
 /**
  * 이미지가 없는 글의 갤러리 placeholder 문구 — sermon-thumb 의 네이비(--banner-bg)+골드 관례를 따른다.
- * --banner-bg 는 양 테마 모두 네이비라 크림(#f6f3ea) 텍스트를 그대로 쓴다.
+ * --banner-bg 는 양 테마 모두 네이비라 크림(var(--on-banner)) 텍스트를 그대로 쓴다.
  */
 const GALLERY_PLACEHOLDERS: Record<string, { emoji: string; label: string }> = {
   SHARING: { emoji: "🌱", label: "함께 나누는 이야기" },
@@ -37,7 +38,7 @@ function GalleryPlaceholder({ category }: { category: string }) {
     >
       <span style={{ fontSize: 22, lineHeight: 1 }}>{meta.emoji}</span>
       <span
-        className="text-[13px] tracking-[0.14em] text-[#f6f3ea]"
+        className="text-[13px] tracking-[0.14em] text-[var(--on-banner)]"
         style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
       >
         {meta.label}
@@ -58,13 +59,7 @@ export function FeedPostCard({
   identity: string | null;
   onOpen: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const sx = useSpring(mx, { stiffness: 220, damping: 22 });
-  const sy = useSpring(my, { stiffness: 220, damping: 22 });
-  const rY = useTransform(sx, [-0.5, 0.5], [-6, 6]);
-  const rX = useTransform(sy, [-0.5, 0.5], [5, -5]);
+  const { ref, onMouseMove, onMouseLeave } = useTilt<HTMLElement>(6, 5);
 
   const router = useRouter();
   const { sessionId: token } = useAuthSession();
@@ -175,26 +170,12 @@ export function FeedPostCard({
 
   return (
     <div style={{ perspective: 1200 }}>
-      <motion.article
+      <article
         ref={ref}
-        onMouseMove={(e) => {
-          const r = ref.current?.getBoundingClientRect();
-          if (!r) return;
-          mx.set((e.clientX - r.left) / r.width - 0.5);
-          my.set((e.clientY - r.top) / r.height - 0.5);
-        }}
-        onMouseLeave={() => {
-          mx.set(0);
-          my.set(0);
-        }}
-        style={{
-          rotateX: rX,
-          rotateY: rY,
-          transformStyle: "preserve-3d",
-        background: "var(--card)",
-        borderColor: "var(--border)",
-        }}
-        className="rounded-2xl border overflow-hidden shadow-[0_20px_50px_-25px_rgba(0,0,0,0.4)]"
+        onMouseMove={onMouseMove}
+        onMouseLeave={onMouseLeave}
+        style={{ background: "var(--card)", borderColor: "var(--border)" }}
+        className="tilt-card rounded-2xl border overflow-hidden shadow-[0_20px_50px_-25px_rgba(0,0,0,0.4)]"
       >
         <div className="flex items-center gap-3 p-4">
           <AuthorHeader
@@ -203,7 +184,7 @@ export function FeedPostCard({
             verified={p.author.verified}
             profileImageUrl={p.author.profileImageUrl}
             authorId={p.authorId}
-            time={p.time}
+            time={postTimeLabel(p)}
             timeClassName="text-[11px] opacity-60"
           />
           {(() => {
@@ -213,7 +194,8 @@ export function FeedPostCard({
                 className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium"
                 style={{ background: "var(--accent-soft)", color: "var(--accent-strong)" }}
               >
-                <span aria-hidden>{badge.emoji}</span> {badge.label}
+                {badge.label}
+                {p.visibility === "MEMBERS" ? <span title="교인만 공개"> · 교인만</span> : null}
               </span>
             );
           })()}
@@ -237,10 +219,10 @@ export function FeedPostCard({
 
         <div className="p-4 space-y-3">
           <PostPreview text={p.text} className="line-clamp-2" style={{ color: "var(--foreground)", fontSize: 14, lineHeight: 1.6 }} maxLength={320} />
-          {p.tags.length > 0 || p.campaignId ? (
+          {p.tags.length > 0 || p.eventId ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {/* 연결 행사 배지 — PostBoardList(리스트 뷰)와 동일한 pill 스타일 */}
-              {p.campaignId ? (
+              {p.eventId ? (
                 <span
                   className="text-[11px] px-2 py-0.5 rounded-full"
                   style={{ background: "var(--accent-soft)", color: "var(--accent-strong)" }}
@@ -257,9 +239,12 @@ export function FeedPostCard({
             <div className="flex flex-wrap gap-3 text-[13px]" style={{ color: "var(--foreground-muted)" }}>
               {/* 교회 공식 소식(공지·주보)에는 좋아요를 노출하지 않는다 */}
               {isAdminOnlyCategory(p.category) ? null : (
-                <motion.button whileTap={{ scale: 0.85 }} onClick={onLike} disabled={liking || refreshing} className="flex items-center gap-1 hover:text-[var(--danger)] transition-colors disabled:opacity-50" style={liked ? { color: "var(--danger)" } : undefined}>
-                  <Heart size={14} fill={liked ? "var(--danger)" : "none"} /> {likes}
-                </motion.button>
+                <button type="button" onClick={onLike} disabled={liking || refreshing} className="flex items-center gap-1 hover:text-[var(--danger)] transition-[color,transform] active:scale-[0.85] motion-reduce:active:scale-100 disabled:opacity-50" style={liked ? { color: "var(--danger)" } : undefined}>
+                  <IconPop active={liked}>
+                    <Heart size={14} fill={liked ? "var(--danger)" : "none"} />
+                  </IconPop>{" "}
+                  {likes}
+                </button>
               )}
               <button onClick={toggleComments} className="flex items-center gap-1">
                 <MessageCircle size={14} /> {commentCount}
@@ -270,16 +255,16 @@ export function FeedPostCard({
               />
               {/* 신고는 카드에 직접 노출하지 않는다 — 상세 페이지의 ⋯ 메뉴(PostActionsMenu)로 충분. */}
             </div>
-            <motion.button
-              whileTap={{ scale: 0.85 }}
+            <button
+              type="button"
               onClick={onBookmark}
               disabled={bookmarking || refreshing}
               aria-label={bookmarked ? "북마크 해제" : "북마크 추가"}
-              className="transition-colors disabled:opacity-50"
+              className="transition-[color,transform] active:scale-[0.85] motion-reduce:active:scale-100 disabled:opacity-50"
               style={{ color: bookmarked ? "var(--accent)" : "var(--foreground-muted)" }}
             >
               <Bookmark size={14} fill={bookmarked ? "var(--accent)" : "transparent"} />
-            </motion.button>
+            </button>
           </div>
 
           {showComments && (
@@ -324,10 +309,10 @@ export function FeedPostCard({
                     onClick={submitComment}
                     disabled={busy || !commentText.trim()}
                     aria-label="댓글 등록"
-                    className="p-2 rounded-full disabled:opacity-40"
-                    style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+                    aria-busy={busy}
+                    className="cta-solid p-2 rounded-full disabled:opacity-40"
                   >
-                    <Send size={14} />
+                    {busy ? <Loader2 className="animate-spin" size={14} aria-hidden /> : <Send size={14} aria-hidden />}
                   </button>
                 </div>
               ) : (
@@ -335,7 +320,7 @@ export function FeedPostCard({
                   <p className="text-[12px]" style={{ color: "var(--foreground-muted)" }}>
                     댓글을 작성하려면 로그인이 필요합니다.
                   </p>
-                  <button type="button" onClick={() => router.push("/login")} className="rounded-full bg-[var(--cta-bg)] px-4 py-1.5 text-[12px] text-[var(--cta-fg)]">
+                  <button type="button" onClick={() => router.push("/login")} className="rounded-full cta-solid px-4 py-1.5 text-[12px]">
                     로그인하기
                   </button>
                 </div>
@@ -343,7 +328,7 @@ export function FeedPostCard({
             </div>
           )}
         </div>
-      </motion.article>
+      </article>
     </div>
   );
 }

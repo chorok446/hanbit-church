@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MessageCircle, Paperclip } from "lucide-react";
 import { apiGet } from "@/lib/api";
-import { postCategoryBadge, type Post, type PostSearchResponse } from "@/data/posts";
+import { HOME_NEWS_PREVIEW_SIZE, postCategoryBadge, postTimeLabel, type Post, type PostSearchResponse } from "@/data/posts";
 
-const PREVIEW_SIZE = 3;
+const PREVIEW_SIZE = HOME_NEWS_PREVIEW_SIZE;
 
 /**
  * 본문에서 제목(첫 줄)과 요약(나머지)을 뽑는다.
@@ -53,7 +53,7 @@ function NewsRow({ post, highlighted }: { post: Post; highlighted: boolean }) {
             className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium"
             style={{ background: "var(--accent-soft)", color: "var(--accent-strong)" }}
           >
-            <span aria-hidden>{badge.emoji}</span> {badge.label}
+            {badge.label}
           </span>
           <p className="line-clamp-1 min-w-0 flex-1 text-[15px] font-medium leading-6" style={{ color: "var(--heading)" }}>
             {title}
@@ -70,41 +70,53 @@ function NewsRow({ post, highlighted }: { post: Post; highlighted: boolean }) {
         <div className="mt-0.5 flex items-center gap-1.5 text-[12px]" style={{ color: "var(--foreground-muted)" }}>
           <span className="truncate">{post.author.name}</span>
           <span aria-hidden>·</span>
-          <span className="shrink-0">{post.time}</span>
-          <span className="ml-auto flex shrink-0 items-center gap-1">
-            <MessageCircle size={12} aria-hidden /> {post.comments}
-          </span>
+          <span className="shrink-0">{postTimeLabel(post)}</span>
+          {/* 댓글 0 은 숨긴다 — 조용한 공식 채널에서 '0'은 빈약함만 증폭한다(home-devotion 과 동일 규칙). */}
+          {post.comments > 0 && (
+            <span className="ml-auto flex shrink-0 items-center gap-1">
+              <MessageCircle size={12} aria-hidden /> {post.comments}
+            </span>
+          )}
         </div>
       </Link>
     </li>
   );
 }
 
-/** 홈 최신 소식(공지·주보) 미리보기 3개 — 전체 목록은 /news. 홈 전용 리스트 마크업(게시판 뷰는 PostBoardList). */
-export function HomeNews() {
-  const [posts, setPosts] = useState<Post[] | null>(null);
+/** 홈 최신 소식(공지·주보) 미리보기 3개 — 전체 목록은 /news. 홈 전용 리스트 마크업(게시판 뷰는 PostBoardList).
+ * initialPosts: 서버 컴포넌트(ISR)가 선주입한 목록 — 있으면 클라이언트 재요청을 생략한다. */
+export function HomeNews({ initialPosts = null }: { initialPosts?: Post[] | null }) {
+  const [posts, setPosts] = useState<Post[] | null>(initialPosts);
+  // 요청 실패를 '소식 없음'과 구분한다 — 같은 문구면 사용자·운영자 모두 오판한다(silent failure).
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    // SSR 선주입이 있으면 첫 마운트 재요청 생략(내용 갱신은 ISR 재검증 주기가 담당).
+    if (initialPosts !== null) return;
     let cancelled = false;
     const fetchCategory = (category: string) =>
       apiGet<PostSearchResponse>(`/api/posts/search?category=${category}&sort=latest&page=0&size=${PREVIEW_SIZE}`)
         .then((data) => data.content)
-        .catch(() => [] as Post[]);
+        .catch(() => null);
 
     Promise.all([fetchCategory("NOTICE"), fetchCategory("BULLETIN")]).then(([notices, bulletins]) => {
-      if (!cancelled) setPosts([...notices, ...bulletins].slice(0, PREVIEW_SIZE));
+      if (cancelled) return;
+      if (notices === null && bulletins === null) {
+        setLoadFailed(true);
+        setPosts([]);
+        return;
+      }
+      setPosts([...(notices ?? []), ...(bulletins ?? [])].slice(0, PREVIEW_SIZE));
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialPosts]);
 
   return (
     <section className="px-6 pb-20 transition-colors" style={{ background: "var(--surface)" }}>
       <div className="mx-auto max-w-5xl">
-        <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.3em]" style={{ color: "var(--accent-strong)" }}>
-          News
-        </p>
+        <span aria-hidden className="mb-4 block h-px w-12" style={{ background: "var(--accent)" }} />
         <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
           <h2
             className="text-[26px] sm:text-[30px]"
@@ -130,7 +142,7 @@ export function HomeNews() {
             className="rounded-2xl border py-10 text-center text-[14px]"
             style={{ background: "var(--card)", borderColor: "var(--border)", color: "var(--foreground-muted)" }}
           >
-            아직 등록된 소식이 없어요.
+            {loadFailed ? "소식을 불러오지 못했어요. 잠시 후 다시 확인해 주세요." : "아직 등록된 소식이 없어요."}
           </p>
         ) : (
           // 카드 박스 대신 구분선 리스트 — 주변 카드 섹션들과 형태를 달리해 반복감을 줄인다.

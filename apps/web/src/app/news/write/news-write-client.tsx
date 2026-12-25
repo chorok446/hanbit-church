@@ -3,7 +3,8 @@
 import { toast } from "sonner";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiGet, apiPost, ApiError } from "@/lib/api";
+import { apiPost, ApiError } from "@/lib/api";
+import { fetchLinkableEvents } from "@/data/events";
 import { clearSession, getSessionId } from "@/lib/auth";
 import { PageShell } from "@/components/page-shell";
 import { StaffContentGuard } from "@/components/staff-content-guard";
@@ -18,7 +19,7 @@ import {
   type PostComposeValues,
 } from "@/data/posts";
 
-const EMPTY_VALUES: PostComposeValues = { text: "", images: [], tags: [], campaign: "" };
+const EMPTY_VALUES: PostComposeValues = { text: "", images: [], tags: [], event: "" };
 
 /** /news/write 에서 고를 수 있는 공식 소식 카테고리(뉴스 탭 순서와 동일). */
 const WRITE_CATEGORIES: PostCategory[] = ["NOTICE", "BULLETIN"];
@@ -34,14 +35,16 @@ export function NewsWriteClient() {
   const [values, setValues] = useState<PostComposeValues>(EMPTY_VALUES);
   const [category, setCategory] = useState<PostCategory>("NOTICE");
   const [attachments, setAttachments] = useState<PostAttachment[]>([]);
-  const [campaigns, setCampaigns] = useState<{ id: string; title: string }[]>([]);
+  const [events, setEvents] = useState<{ id: string; title: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  // 예약 게시(선택) — datetime-local 값. 비어 있으면 즉시 게시.
+  const [publishAt, setPublishAt] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<PostComposeField, string>>>({});
 
   useEffect(() => {
-    apiGet<{ id: string; title: string }[]>("/api/campaigns")
-      .then(setCampaigns)
-      .catch(() => setCampaigns([]));
+    fetchLinkableEvents()
+      .then(setEvents)
+      .catch(() => setEvents([]));
   }, []);
 
   const clearFieldError = (field: PostComposeField) => {
@@ -74,10 +77,23 @@ export function NewsWriteClient() {
     setSubmitting(true);
     setFieldErrors({});
 
+    if (publishAt && new Date(publishAt).getTime() <= Date.now()) {
+      toast.error("예약 게시 시각은 미래여야 합니다.");
+      submittingRef.current = false;
+      setSubmitting(false);
+      return;
+    }
+
     try {
-      await apiPost("/api/posts", { ...validation.payload, category, attachments });
+      await apiPost("/api/posts", {
+        ...validation.payload,
+        category,
+        attachments,
+        // datetime-local(로컬 시간대) → ISO-8601 UTC. 빈 값이면 보내지 않는다(즉시 게시).
+        publishAt: publishAt ? new Date(publishAt).toISOString() : undefined,
+      });
       if (getSessionId() !== requestToken) return;
-      toast.success("소식이 등록되었습니다.");
+      toast.success(publishAt ? "예약되었습니다. 지정한 시각에 게시됩니다." : "소식이 등록되었습니다.");
       router.push("/news");
     } catch (error) {
       if (getSessionId() !== requestToken) return;
@@ -137,7 +153,7 @@ export function NewsWriteClient() {
                           : { background: "var(--card)", borderColor: "var(--border)", color: "var(--foreground-muted)" }
                       }
                     >
-                      <span aria-hidden>{badge.emoji}</span> {badge.label}
+                      {badge.label}
                     </button>
                   );
                 })}
@@ -149,14 +165,36 @@ export function NewsWriteClient() {
 
             <PostAttachmentsEditor attachments={attachments} onChange={setAttachments} disabled={submitting} />
 
+            <div>
+              <label
+                htmlFor="news-write-publish-at"
+                className="mb-2 block text-[12px] tracking-[0.2em] uppercase"
+                style={{ color: "var(--foreground-muted)" }}
+              >
+                예약 게시 <span className="normal-case tracking-normal opacity-70">(선택)</span>
+              </label>
+              <input
+                id="news-write-publish-at"
+                type="datetime-local"
+                value={publishAt}
+                onChange={(e) => setPublishAt(e.target.value)}
+                disabled={submitting}
+                className="ui-control rounded-xl px-3 py-2.5 text-[13px]"
+                style={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--foreground)" }}
+              />
+              <p className="mt-1.5 text-[12px] opacity-60" style={{ color: "var(--foreground)" }}>
+                비워두면 즉시 게시됩니다. 예약한 글은 지정 시각까지 소식 목록에 보이지 않아요.
+              </p>
+            </div>
+
             <PostComposeForm
               values={values}
               onChange={setValues}
-              campaigns={campaigns}
+              events={events}
               fieldErrors={fieldErrors}
               onFieldErrorClear={clearFieldError}
               textInputId="news-write-text"
-              campaignInputId="news-write-campaign"
+              eventInputId="news-write-event"
             />
 
             <div className="flex flex-col gap-3 pt-2 sm:flex-row">

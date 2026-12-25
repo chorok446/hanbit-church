@@ -12,6 +12,8 @@
   --footer-bg: #1f2a44;
   /* 딥네이비 배너(새가족 환영 등). 다크에서는 본문보다 한 단계 밝은 네이비로 띄운다. */
   --banner-bg: #1f2a44;
+  /* 배너 네이비의 한 단계 밝은 짝 — 썸네일 폴백 등 네이비 그라디언트의 끝 색으로 쓴다. */
+  --banner-bg-soft: #44557a;
   --banner-border: transparent;
   --accent: #c9a227;
   /* 액센트 계열 보조 텍스트(태그·eyebrow)·주요 버튼 배경. 라이트는 딥네이비, 다크는 골드. */
@@ -19,7 +21,8 @@
   /* 액센트 틴트 배경(태그 pill 등). */
   --accent-soft: rgba(201, 162, 39, 0.14);
   --foreground: #1a2235;
-  --foreground-muted: rgba(31, 42, 68, 0.65);
+  /* 12px 보조 텍스트가 밝은 카드 위에서 4.5:1 을 만족하도록 0.65 → 0.7. */
+  --foreground-muted: rgba(31, 42, 68, 0.7);
   --border: rgba(31, 42, 68, 0.1);
   --card: #ffffff;
   --chip-bg: rgba(31, 42, 68, 0.06);
@@ -35,7 +38,8 @@
   --glass: rgba(255, 255, 255, 0.75);
   --glass-strong: rgba(255, 255, 255, 0.9);
   /* 액센트 틴트 배경 위 텍스트용 진한 액센트. */
-  --accent-strong: #8a6d12;
+  /* 골드 강조 텍스트 — 웜크림 배경(accent-soft 등) 위 11px 텍스트에서도 WCAG AA(4.5:1)를 만족하도록 #8a6d12 에서 소폭 어둡게. */
+  --accent-strong: #7c6110;
   /* 제목·강조 잉크. 라이트는 딥네이비, 다크는 크림. */
   --heading: #1f2a44;
   /* 불투명 패널(카드보다 진한 면 — 모달·팝오버 등). */
@@ -45,9 +49,10 @@
   --danger-rgb: 179, 64, 47;
   --danger-soft: rgba(var(--danger-rgb), 0.1);
   /* 흰 글자를 얹는 채워진 위험 버튼·배지용 솔리드 채도. */
-  --danger-solid: #d94e3c;
+  --danger-solid: #c73f2d; /* 흰 텍스트와 5.0:1 — 13px 버튼·배지 AA */
   /* 성공(참여 완료 등) 그린. */
-  --success: #2f9c68;
+  --success: #1f7a4a; /* 크림(--on-success) 텍스트와 4.5:1 이상 — 배지 배경용 */
+  --on-success: #f6f3ea;
   --success-soft: rgba(47, 156, 104, 0.14);
   /* 경고·대기(신고 접수 등) 앰버. */
   --warning: #b07b1e;
@@ -55,6 +60,18 @@
   /* 주요 버튼(CTA) — 라이트: 네이비 바탕 + 크림 글자, 다크: 골드 바탕 + 미드나잇 글자. */
   --cta-bg: #1f2a44;
   --cta-fg: #f6f3ea;
+  /* 채워진 위험 버튼 위에 얹는 글자색. */
+  --on-danger: #ffffff;
+  /* 네이비 밴드(--banner-bg) 위 크림 텍스트 — 밴드는 테마와 무관하게 항상 네이비라 값이 고정이다.
+     투명도 변형은 rgba(var(--on-banner-rgb), a) 로 쓴다. */
+  --on-banner: #f6f3ea;
+  --on-banner-rgb: 246, 243, 234;
+  /* 통계 차트 전용 범주형 팔레트 — 라이트·다크 양쪽에서 4색이 서로 구분되어야 한다. */
+  --chart-1: #2f6fed;
+  --chart-2: #2f9c68;
+  --chart-3: #d98a1f;
+  --chart-4: #d94e3c;
+  --chart-5: #7b5bd6;
 }
 
 .dark {
@@ -64,6 +81,7 @@
   --surface-deep: #16203a;
   --footer-bg: #0f1729;
   --banner-bg: #26365c;
+  --banner-bg-soft: #4a5c85;
   --banner-border: rgba(255, 255, 255, 0.1);
   --surface-rgb: 22, 32, 58;
   --glass: rgba(255, 255, 255, 0.05);
@@ -86,13 +104,21 @@
   --danger: #f3b4ab;
   --danger-rgb: 243, 180, 171;
   --danger-soft: rgba(var(--danger-rgb), 0.14);
-  --danger-solid: #d0523f;
+  --danger-solid: #c9432f; /* 흰 텍스트와 4.8:1 */
   --success: #5cc493;
+  --on-success: #10241a; /* 다크의 밝은 그린 위엔 딥 잉크 — 크림이면 대비 미달 */
   --success-soft: rgba(92, 196, 147, 0.16);
   --warning: #d4b04a;
   --warning-soft: rgba(212, 176, 74, 0.2);
   --cta-bg: #d4b04a;
   --cta-fg: #16203a;
+  --on-danger: #ffffff;
+  /* 어두운 배경에서도 4색이 뚜렷하도록 라이트보다 밝은 채도. */
+  --chart-1: #6ba3ff;
+  --chart-2: #5cc493;
+  --chart-3: #eab04a;
+  --chart-4: #f2795f;
+  --chart-5: #a78bfa;
 }
 
 html,
@@ -101,9 +127,19 @@ body {
   background: var(--surface-dark);
 }
 
-/* 본문 서체. next/font(--font-body) 미주입 환경(테스트 등)은 시스템 스택으로 fallback. */
+/* 본문 서체. next/font(--font-body) 미주입 환경(테스트 등)은 시스템 스택으로 fallback.
+   한글 조판: keep-all 로 어절 단위 줄바꿈("새가족 안/내를" 방지), 넘치는 긴 토큰(URL 등)만 break-word 로 강제 분리. */
 body {
   font-family: var(--font-body, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* 제목 고아 줄바꿈 방지 — "…소중히 여기는 / 것" 같은 한 단어 낙오를 줄인다. */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 /* 제목 서체 헬퍼 — 기존 인라인 fontFamily("Black Han Sans") 사용처를 대체한다. */
@@ -119,6 +155,12 @@ body {
 
 :where(button, input, select, textarea):disabled {
   cursor: not-allowed;
+}
+
+/* 브라우저·Tailwind v4 preflight 기본은 <button> 커서가 화살표라 클릭 가능함이 드러나지 않는다.
+   활성 버튼·역할버튼·summary 에 포인터 커서를 부여한다(비활성은 위 not-allowed 유지). */
+:where(button, [role="button"], summary):not(:disabled) {
+  cursor: pointer;
 }
 
 .ui-control {
@@ -140,6 +182,224 @@ body {
   opacity: 0.5;
 }
 
+/* 주요 액션(CTA) 버튼·링크 공통 표면 — 색은 --cta-bg/--cta-fg 토큰,
+   hover/active 어포던스를 한곳에 모은다. 각 호출부는 cta-solid 클래스만 붙인다. */
+.cta-solid {
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+}
+
+.cta-solid:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  /* 그림자는 테마와 무관하게 어두워야 한다 — var(--ink-rgb) 는 다크에서 크림이라 글로우가 된다. */
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.35);
+}
+
+.cta-solid:active:not(:disabled) {
+  /* 눌림 피드백 — 미세 스케일 다운(tactile). hover lift 는 여기서 자연스레 풀린다. */
+  transform: scale(0.98);
+  filter: brightness(0.98);
+}
+
+/* 위험 액션(삭제·숨김·해제 확정 등) 버튼 — 채워진 danger-solid + 흰 글자,
+   cta-solid 와 동일한 lift hover 로 버튼 패밀리를 통일한다. */
+.cta-danger {
+  background: var(--danger-solid);
+  color: var(--on-danger);
+  transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+}
+
+.cta-danger:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.35);
+}
+
+.cta-danger:active:not(:disabled) {
+  transform: scale(0.98);
+  filter: brightness(0.97);
+}
+
+/* 보조(아웃라인) 액션 버튼·링크 공통 표면 — 카드 바탕 + 테두리 + 본문색.
+   primary(cta-solid)와 달리 lift 없이 은은한 테두리·바탕 tint 로만 hover 를 표시한다.
+   ⚠ 이 색 조합은 select·입력·비활성 탭에도 쓰이므로, 실제 보조 버튼/링크에만 붙인다. */
+.cta-outline {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.cta-outline:hover:not(:disabled) {
+  border-color: rgba(var(--ink-rgb), 0.28);
+  background: rgba(var(--ink-rgb), 0.03);
+}
+
+/* 터치 타깃 44px(HIG/Material) 확장 — 옵트인 전용. 시각 크기는 그대로 두고 히트 영역만 ::after 로 넓힌다.
+   ⚠ 확장 영역이 겹치면 DOM 뒤쪽 요소가 앞 요소의 '보이는 픽셀'까지 가로채므로,
+   상하좌우로 다른 인터랙티브 요소와 8px 이상 여유가 있는 단독 컨트롤에만 붙일 것.
+   밀집 아이콘 열(에디터 툴바·순서/삭제 버튼 줄)은 이 클래스 대신 실제 크기·간격을 키워야 한다.
+   overflow-hidden 컨트롤에서는 확장이 클리핑되어 무효다(components 레이어라 absolute 유틸리티가 position 을 이긴다). */
+@layer components {
+  .hit-area {
+    position: relative;
+  }
+  .hit-area::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* 링크형 카드 표면 — 은은한 base 그림자 + hover lift/그림자 심화를 한곳에 모은다.
+   클릭 가능한 카드(홈 퀵정보·교제·행사 등)에만 붙이고, 정적 정보 카드에는 쓰지 않는다(거짓 어포던스 방지).
+   그림자는 --ink-rgb 채널이라 다크에선 은은한 글로우로 뒤집힌다. */
+.card-lift {
+  box-shadow: 0 12px 32px rgba(var(--ink-rgb), 0.08);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.card-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 44px rgba(var(--ink-rgb), 0.16);
+}
+
+/* 모달 등장 모션 — 확인 다이얼로그(네이티브 <dialog>)와 커스텀 오버레이 시트가 공유한다.
+   가끔 뜨는 확인·선택 UI 라 빠르고 미묘하게(200ms, ease-out 계열). 닫힘은 즉시(언마운트). */
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes overlay-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Tailwind preflight 의 전역 margin:0 이 <dialog> UA 중앙정렬(margin:auto)을 지운다 — 모달만 복원.
+   base 레이어에 둬야 유틸리티(mt-* 등)로 개별 다이얼로그가 override 할 수 있다.
+   모달이 열려 있는 동안에는 배경 페이지 스크롤을 잠근다. */
+@layer base {
+  dialog:modal {
+    margin: auto;
+  }
+  body:has(dialog:modal) {
+    overflow: hidden;
+  }
+}
+
+.dialog-pop[open] {
+  animation: dialog-enter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dialog-pop[open]::backdrop {
+  animation: overlay-enter 200ms ease-out;
+}
+
+.overlay-fade {
+  animation: overlay-enter 200ms ease-out;
+}
+
+.dialog-panel-pop {
+  animation: dialog-enter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 모바일 전체 메뉴 시트 — 우측에서 슬라이드 인. 모션 축소는 공통 블록이 처리. */
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+.sheet-panel-in {
+  animation: sheet-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── Motion: CSS 마이그레이션 (framer-motion 대체) ─────────────────────────
+   등장 리빌·스태거·팝·틸트·활성 표식을 CSS keyframes/transition 으로 구현한다.
+   트리거는 IntersectionObserver(스크롤 리빌) 또는 상태 클래스 토글이 담당하고,
+   JS 는 클래스/CSS 변수만 갱신한다. 모션 축소는 아래 prefers-reduced-motion 블록이 일괄 처리. */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--reveal-y, 24px));
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+}
+@keyframes bar-grow {
+  from {
+    width: 0;
+  }
+}
+@keyframes icon-pop {
+  40% {
+    transform: scale(1.3);
+  }
+}
+@keyframes badge-pop {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* 스크롤 진입 리빌(ScrollReveal) — IntersectionObserver 가 .is-visible 을 붙이면 재생.
+   기본 상태는 '보임': 정적 opacity:0 은 JS 실패·저속 회선에서 섹션을 백지로 만든다(리빌은 강화일 뿐).
+   등장 모션은 reveal-up keyframe 의 from(opacity 0)이 담당하므로 시각 결과는 동일하다. */
+.reveal.is-visible {
+  animation: reveal-up var(--reveal-dur, 600ms) cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both;
+}
+/* 마운트 스태거(StaggerItem·NewItemReveal·라우트 전환 fade) — 마운트 즉시 재생. */
+.stagger {
+  animation: reveal-up var(--reveal-dur, 400ms) cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both;
+}
+.fade-in {
+  animation: fade-in 300ms ease;
+}
+.rise-pop {
+  animation: rise-pop 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bar-grow {
+  animation: bar-grow 900ms ease-out;
+}
+/* 활성 표식(nav dot·탭 언더라인·필터 필) 페이드 등장 — layoutId 슬라이드의 대체(이동 대신 즉시 페이드). */
+.indicator-fade {
+  animation: fade-in 200ms ease;
+}
+/* 토글 확정 팝(IconPop·좋아요 하트 등) — active 클래스가 붙는 순간 1회 재생. */
+.icon-pop {
+  animation: icon-pop 350ms ease-out;
+}
+.badge-pop {
+  animation: badge-pop 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 3D 마우스 틸트(카드·인증·404) — 포인터가 CSS 변수(--tilt-rx/ry)를 갱신하고 transition 이 스프링을 근사. */
+.tilt-card {
+  transform: rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 150ms ease-out;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -148,6 +408,29 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  /* CTA·카드 hover 의 lift, CTA press 의 scale(transform)은 모션 축소 시 제거한다(브라이트니스로 피드백 유지). */
+  .cta-solid:hover:not(:disabled),
+  .cta-danger:hover:not(:disabled),
+  .cta-solid:active:not(:disabled),
+  .cta-danger:active:not(:disabled),
+  .card-lift:hover {
+    transform: none;
+  }
+  /* 틸트는 변형 자체가 효과라 완전 정지. 리빌/스태거는 숨김 없이 최종(가시) 상태로 즉시 노출. */
+  .tilt-card {
+    transform: none !important;
+  }
+  .reveal,
+  .reveal.is-visible,
+  .stagger {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+  /* ::backdrop 은 위 * 셀렉터에 안 잡히므로 별도 정지. */
+  .dialog-pop[open]::backdrop {
+    animation-duration: 0.01ms !important;
   }
 }
 

@@ -195,7 +195,7 @@ export function AssignmentEditor({
                   type="button"
                   onClick={() => setRows((prev) => prev.filter((r) => r.clientKey !== row.clientKey))}
                   aria-label={`${index + 1}번 배정 삭제`}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border"
                   style={{ borderColor: "var(--border)", color: "var(--danger)" }}
                 >
                   <Trash2 size={13} aria-hidden />
@@ -211,8 +211,7 @@ export function AssignmentEditor({
             type="button"
             onClick={() => void save()}
             disabled={saving}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-6 text-[13px] font-medium text-[var(--cta-fg)] disabled:opacity-60"
-            style={{ background: "var(--cta-bg)" }}
+            className="cta-solid inline-flex min-h-11 items-center gap-1.5 rounded-full px-6 text-[13px] font-medium disabled:opacity-60"
           >
             <Save size={14} aria-hidden />
             {saving ? "저장 중…" : "배정 저장"}

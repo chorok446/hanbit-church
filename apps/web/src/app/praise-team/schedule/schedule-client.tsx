@@ -4,8 +4,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
   CalendarDays,
+  History,
+  ListMusic,
   Loader2,
   MapPin,
   Pencil,
@@ -18,7 +19,6 @@ import { PageShell } from "@/components/page-shell";
 import { StatePanel } from "@/components/ui/state-panel";
 import { formatDateLabel } from "@/data/calendar";
 import { ApiError, apiErrorMessage } from "@/lib/api";
-import { ListMusic } from "lucide-react";
 import {
   createPraiseSchedule,
   deletePraiseSchedule,
@@ -37,7 +37,7 @@ import {
   type PraiseSetlistSummary,
 } from "@/data/praise-team";
 import { usePraiseProfile } from "../praise-team-guard";
-import { SectionLabel } from "../praise-ui";
+import { PraiseBand } from "../praise-ui";
 
 const inputClass =
   "w-full rounded-2xl border px-4 py-3 text-[14px] outline-none placeholder:opacity-50";
@@ -122,10 +122,12 @@ export function ScheduleClient() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   // 폼의 "연결할 콘티" 드롭다운 후보 — 리더가 폼을 열 때 한 번 불러온다.
   const [setlistOptions, setSetlistOptions] = useState<PraiseSetlistSummary[] | null>(null);
+  // 기본은 다가오는 일정만. 켜면 지난 일정까지(오름차순) — 서버가 includePast 로 처리.
+  const [includePast, setIncludePast] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    fetchPraiseSchedules()
+    fetchPraiseSchedules(includePast)
       .then((schedules) => {
         if (!cancelled) setResult({ key: retryTick, error: null, schedules });
       })
@@ -143,7 +145,13 @@ export function ScheduleClient() {
     return () => {
       cancelled = true;
     };
-  }, [retryTick]);
+  }, [retryTick, includePast]);
+
+  // 지난 일정 포함 토글 — retryTick 을 올려 로딩 상태를 거쳐 다시 불러온다.
+  const togglePast = () => {
+    setIncludePast((v) => !v);
+    setRetryTick((t) => t + 1);
+  };
 
   // 리더가 폼을 열면 콘티 목록을 준비한다(연결 드롭다운용). 실패해도 폼은 쓸 수 있다.
   useEffect(() => {
@@ -239,42 +247,43 @@ export function ScheduleClient() {
   };
 
   return (
-    <PageShell orb="right" paddingClassName="px-6 pb-24 pt-32">
-      <div className="mx-auto max-w-4xl">
-        <Link
-          href="/praise-team"
-          className="inline-flex min-h-11 items-center gap-1.5 text-[13px]"
-          style={{ color: "var(--foreground-muted)" }}
-        >
-          <ArrowLeft size={14} aria-hidden />
-          찬양팀 홈
-        </Link>
-
-        <header className="mt-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <SectionLabel>Schedule</SectionLabel>
-            <h1
-              className="mt-2 text-[28px] sm:text-[32px]"
-              style={{ fontFamily: "var(--font-display)", fontWeight: 600, color: "var(--heading)" }}
-            >
-              팀 일정
-            </h1>
-            <p className="mt-2 text-[14px] leading-7" style={{ color: "var(--foreground-muted)" }}>
-              교회 공개·외부 공개 일정은 교회 캘린더와 홈 이번 주 일정에도 표시됩니다.
-            </p>
-          </div>
-          {isLeader && editing === null ? (
+    <>
+      <PraiseBand
+        eyebrow="Schedule"
+        title="팀 일정"
+        subtitle="교회 공개·외부 공개 일정은 교회 캘린더와 홈 이번 주 일정에도 표시됩니다."
+        back={{ href: "/praise-team", label: "찬양팀 홈" }}
+      />
+      <PageShell orb="right" paddingClassName="px-6 pb-24 pt-10">
+        <div className="mx-auto max-w-[896px]">
+        {editing === null ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              onClick={openNew}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 text-[13px] font-medium text-[var(--cta-fg)]"
-              style={{ background: "var(--cta-bg)" }}
+              onClick={togglePast}
+              aria-pressed={includePast}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[13px] font-medium"
+              style={
+                includePast
+                  ? { background: "var(--accent-soft)", borderColor: "var(--accent-strong)", color: "var(--accent-strong)" }
+                  : { background: "var(--panel)", borderColor: "var(--border)", color: "var(--foreground-muted)" }
+              }
             >
-              <PlusCircle size={14} aria-hidden />
-              일정 추가
+              <History size={14} aria-hidden />
+              지난 일정 포함
             </button>
-          ) : null}
-        </header>
+            {isLeader ? (
+              <button
+                type="button"
+                onClick={openNew}
+                className="cta-solid inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 text-[13px] font-medium"
+              >
+                <PlusCircle size={14} aria-hidden />
+                일정 추가
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* 추가/수정 폼 (리더) */}
         {isLeader && editing !== null ? (
@@ -293,7 +302,7 @@ export function ScheduleClient() {
                 type="button"
                 onClick={() => setEditing(null)}
                 aria-label="폼 닫기"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border"
                 style={{ borderColor: "var(--border)", color: "var(--foreground)" }}
               >
                 <X size={14} aria-hidden />
@@ -409,8 +418,7 @@ export function ScheduleClient() {
                 type="button"
                 onClick={() => void save()}
                 disabled={saving}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-6 text-[13px] font-medium text-[var(--cta-fg)] disabled:opacity-60"
-                style={{ background: "var(--cta-bg)" }}
+                className="cta-solid inline-flex min-h-11 items-center gap-1.5 rounded-full px-6 text-[13px] font-medium disabled:opacity-60"
               >
                 <Save size={14} aria-hidden />
                 {saving ? "저장 중…" : "저장"}
@@ -447,7 +455,10 @@ export function ScheduleClient() {
             </StatePanel>
           ) : schedules.length === 0 ? (
             <StatePanel compact>
-              <p>다가오는 일정이 없습니다.{isLeader ? " “일정 추가”로 등록해 주세요." : ""}</p>
+              <p>
+                {includePast ? "등록된 일정이 없습니다." : "다가오는 일정이 없습니다."}
+                {isLeader ? " “일정 추가”로 등록해 주세요." : ""}
+              </p>
             </StatePanel>
           ) : (
             <ul className="space-y-3">
@@ -484,7 +495,7 @@ export function ScheduleClient() {
                           type="button"
                           onClick={() => openEdit(schedule)}
                           aria-label={`${schedule.title} 수정`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-full border"
                           style={{ borderColor: "var(--border)", color: "var(--foreground)" }}
                         >
                           <Pencil size={13} aria-hidden />
@@ -494,7 +505,7 @@ export function ScheduleClient() {
                           onClick={() => void remove(schedule)}
                           disabled={deletingId === schedule.id}
                           aria-label={`${schedule.title} 삭제`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border disabled:opacity-50"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-full border disabled:opacity-50"
                           style={{ borderColor: "var(--border)", color: "var(--danger)" }}
                         >
                           <Trash2 size={13} aria-hidden />
@@ -537,7 +548,8 @@ export function ScheduleClient() {
             </ul>
           )}
         </div>
-      </div>
-    </PageShell>
+        </div>
+      </PageShell>
+    </>
   );
 }

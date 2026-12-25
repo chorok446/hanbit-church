@@ -10,22 +10,21 @@ export function ChurchHero() {
       className="relative overflow-hidden px-6 pb-24 pt-44 text-center transition-colors sm:pb-32 sm:pt-52"
       style={{ backgroundImage: "var(--page-gradient)" }}
     >
-      <div className="pointer-events-none absolute inset-0 opacity-15">
-        <div className="absolute -top-24 left-1/4 h-[420px] w-[420px] rounded-full bg-[var(--accent)] blur-[150px]" />
-      </div>
-
       <div className="relative mx-auto max-w-4xl">
-        <p
+        {/* 교회명 킥커가 곧 페이지 주제 — 홈의 유일한 h1(스크린리더·SEO 랜드마크). 시각은 킥커 그대로. */}
+        <h1
           className="mb-8 text-[12px] font-semibold tracking-[0.42em] sm:text-[13px]"
           style={{ color: "var(--accent-strong)" }}
         >
-          {CHURCH.name} · {CHURCH.nameEn}
-        </p>
+          {CHURCH.name}
+          {/* 영문 병기는 sm 미만에서 숨긴다 — 0.42em 트래킹 영문이 390px 에서 어색한 2줄로 꺾인다. */}
+          <span className="hidden sm:inline"> · {CHURCH.nameEn}</span>
+        </h1>
 
         <blockquote className="m-0">
           <p
             className="mx-auto max-w-[22ch] text-[28px] leading-[1.55] sm:text-[40px]"
-            style={{ fontFamily: "var(--font-display)", fontWeight: 600, color: "var(--heading)", textWrap: "balance" }}
+            style={{ fontFamily: "var(--font-display)", fontWeight: 600, color: "var(--heading)", textWrap: "balance", wordBreak: "keep-all" }}
           >
             “{verse.text}”
           </p>
@@ -40,14 +39,13 @@ export function ChurchHero() {
           className="mx-auto mt-10 max-w-[40ch] text-[14px] leading-7 sm:text-[15px]"
           style={{ color: "var(--foreground-muted)", textWrap: "balance" }}
         >
-          부산 기장 한빛에서 예배와 말씀, 교제와 섬김으로 함께 걷는 공동체입니다.
+          우리 마을에서 예배와 말씀, 교제와 섬김으로 함께 걷는 공동체입니다.
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/worship"
-            className="rounded-full px-8 py-3.5 text-[15px] font-medium transition-transform hover:-translate-y-0.5 motion-reduce:transform-none"
-            style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+            className="cta-solid rounded-full px-8 py-3.5 text-[15px] font-medium transition-transform hover:-translate-y-0.5 motion-reduce:transform-none"
           >
             예배 안내
           </Link>

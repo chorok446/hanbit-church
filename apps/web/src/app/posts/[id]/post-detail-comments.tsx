@@ -10,6 +10,7 @@ import { usePagedComments } from "@/lib/use-paged-comments";
 import { Avatar } from "@/components/avatar";
 import { CurrentUserAvatar } from "@/components/current-user-avatar";
 import { MentionText } from "@/components/mention-text";
+import { NewItemReveal } from "@/components/new-item-reveal";
 import { ReportButton } from "@/components/report-button";
 import { Pagination } from "@/components/ui/pagination";
 import {
@@ -124,8 +125,9 @@ export function PostDetailComments({
     }
     setSubmittingReply(true);
     try {
-      await apiPost<PostComment>(`/api/posts/${postId}/comments`, { text, parentId });
+      const createdReply = await apiPost<PostComment>(`/api/posts/${postId}/comments`, { text, parentId });
       if (getSessionId() !== requestToken) return;
+      comments.markCreated(createdReply.id);
       onCountChange((current) => current + 1);
       setReplyText("");
       setReplyingToId(null);
@@ -243,7 +245,7 @@ export function PostDetailComments({
                 <button
                   type="submit"
                   disabled={savingCommentId === c.id || !editText.trim()}
-                  className="rounded-full bg-[var(--cta-bg)] px-3 py-1.5 text-[12px] text-[var(--cta-fg)] disabled:opacity-40"
+                  className="rounded-full cta-solid px-3 py-1.5 text-[12px] disabled:opacity-40"
                 >
                   {savingCommentId === c.id ? "저장 중…" : "저장"}
                 </button>
@@ -313,8 +315,7 @@ export function PostDetailComments({
               onClick={() => void comments.submit()}
               disabled={submitting || visibleCommentsLoading || !!listError || !composeText.trim()}
               aria-label="댓글 등록"
-              className="w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-40"
-              style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+              className="cta-solid w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-40"
             >
               <Send size={14} />
             </button>
@@ -327,7 +328,7 @@ export function PostDetailComments({
             <button
               type="button"
               onClick={() => router.push("/login")}
-              className="rounded-full bg-[var(--cta-bg)] px-5 py-2 text-[13px] text-[var(--cta-fg)]"
+              className="rounded-full cta-solid px-5 py-2 text-[13px]"
             >
               로그인하기
             </button>
@@ -357,12 +358,12 @@ export function PostDetailComments({
           <p className="text-[13px] opacity-50" style={{ color: "var(--foreground)" }}>첫 댓글을 남겨보세요.</p>
         ) : (
           visibleComments.map((c) => (
-            <div key={c.id}>
+            <NewItemReveal key={c.id} isNew={c.id === comments.lastCreatedId} onRevealed={comments.clearCreatedMarker}>
               {renderComment(c, false)}
               {(c.replies?.length ?? 0) > 0 || replyingToId === c.id ? (
                 <div className="ml-8 mt-1 space-y-1 border-l pl-3 sm:ml-12" style={{ borderColor: "var(--border)" }}>
                   {c.replies?.map((reply) => (
-                    <div key={reply.id}>{renderComment(reply, true)}</div>
+                    <NewItemReveal key={reply.id} isNew={reply.id === comments.lastCreatedId} onRevealed={comments.clearCreatedMarker}>{renderComment(reply, true)}</NewItemReveal>
                   ))}
                   {replyingToId === c.id ? (
                     <div
@@ -392,8 +393,7 @@ export function PostDetailComments({
                         onClick={() => void submitReply(c.id)}
                         disabled={submittingReply || !replyText.trim()}
                         aria-label="답글 등록"
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
-                        style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+                        className="cta-solid flex h-8 w-8 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
                       >
                         <Send size={13} />
                       </button>
@@ -401,7 +401,7 @@ export function PostDetailComments({
                   ) : null}
                 </div>
               ) : null}
-            </div>
+            </NewItemReveal>
           ))
         )}
       </div>

@@ -3,7 +3,6 @@
 import { toast } from "sonner";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useTheme } from "@/lib/theme-context";
 import { apiGet, apiPut, ApiError } from "@/lib/api";
 import { getSessionId, clearSession } from "@/lib/auth";
 import { useAuthSession } from "@/lib/use-auth-session";
@@ -20,6 +19,7 @@ import {
   postToComposeValues,
   validatePostCompose,
 } from "@/data/posts";
+import { fetchLinkableEvents } from "@/data/events";
 import { PostAttachmentsEditor } from "@/components/post-attachments-editor";
 import { useCurrentUserProfile } from "@/lib/use-current-user-profile";
 import { getAdminPermissions } from "@/app/admin/permissions";
@@ -35,8 +35,6 @@ export default function PostEditPage() {
   const router = useRouter();
   const { id } = useParams<{ id: string }>();
   const { sessionId: token } = useAuthSession();
-  const { theme } = useTheme();
-  const dark = theme === "dark";
   const submittingRef = useRef(false);
 
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
@@ -44,9 +42,9 @@ export default function PostEditPage() {
     text: "",
     images: [],
     tags: [],
-    campaign: "",
+    event: "",
   });
-  const [campaigns, setCampaigns] = useState<{ id: string; title: string }[]>([]);
+  const [events, setEvents] = useState<{ id: string; title: string }[]>([]);
   const [category, setCategory] = useState<PostCategory>("SHARING");
   const [attachments, setAttachments] = useState<PostAttachment[]>([]);
   const { profile } = useCurrentUserProfile();
@@ -61,9 +59,9 @@ export default function PostEditPage() {
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    apiGet<{ id: string; title: string }[]>("/api/campaigns")
-      .then(setCampaigns)
-      .catch(() => setCampaigns([]));
+    fetchLinkableEvents()
+      .then(setEvents)
+      .catch(() => setEvents([]));
   }, []);
 
   useEffect(() => {
@@ -108,7 +106,7 @@ export default function PostEditPage() {
       values.text.trim().length > 0 ||
       values.images.length > 0 ||
       values.tags.length > 0 ||
-      values.campaign.trim().length > 0;
+      values.event.trim().length > 0;
     if (!hasContent) return;
 
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -195,7 +193,7 @@ export default function PostEditPage() {
   if (load.kind === "notfound") {
     return centerNote(
       "게시글을 찾을 수 없습니다.",
-      <button onClick={() => router.push("/feed")} className="rounded-xl px-4 py-2 text-[13px]" style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}>
+      <button onClick={() => router.push("/feed")} className="cta-solid rounded-xl px-4 py-2 text-[13px]">
         피드로
       </button>,
     );
@@ -203,7 +201,7 @@ export default function PostEditPage() {
   if (load.kind === "forbidden") {
     return centerNote(
       "이 게시글을 수정할 권한이 없습니다.",
-      <button onClick={() => router.push(`/posts/${id}`)} className="rounded-xl px-4 py-2 text-[13px]" style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}>
+      <button onClick={() => router.push(`/posts/${id}`)} className="cta-solid rounded-xl px-4 py-2 text-[13px]">
         게시글로
       </button>,
     );
@@ -216,8 +214,7 @@ export default function PostEditPage() {
           setLoad({ kind: "loading" });
           setRetry((count) => count + 1);
         }}
-        className="rounded-xl px-4 py-2 text-[13px]"
-        style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+        className="cta-solid rounded-xl px-4 py-2 text-[13px]"
       >
         다시 시도
       </button>,
@@ -268,12 +265,11 @@ export default function PostEditPage() {
         <PostComposeForm
           values={values}
           onChange={setValues}
-          campaigns={campaigns}
-          dark={dark}
+          events={events}
           fieldErrors={fieldErrors}
           onFieldErrorClear={clearFieldError}
           textInputId="edit-post-text"
-          campaignInputId="edit-post-campaign"
+          eventInputId="edit-post-event"
         />
 
         <div className="flex flex-col gap-3 pt-2 sm:flex-row">

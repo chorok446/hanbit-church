@@ -11,9 +11,7 @@ export function HomeVisit() {
           className="flex flex-col rounded-3xl border p-8 sm:p-10"
           style={{ background: "var(--card)", borderColor: "var(--border)" }}
         >
-          <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.3em]" style={{ color: "var(--accent-strong)" }}>
-            Visit
-          </p>
+          <span aria-hidden className="mb-4 block h-px w-12" style={{ background: "var(--accent)" }} />
           <h2
             className="text-[24px] sm:text-[28px]"
             style={{ fontFamily: "var(--font-display)", fontWeight: 600, color: "var(--heading)" }}
@@ -27,12 +25,19 @@ export function HomeVisit() {
             </p>
             <p className="flex items-center gap-2 text-[14px]" style={{ color: "var(--foreground)" }}>
               <Phone size={15} aria-hidden className="shrink-0" style={{ color: "var(--accent)" }} />
-              {CHURCH.phone}
+              {/* 방문 결심의 마지막 1미터 — 모바일에서 바로 전화 걸기. */}
+              {CHURCH.phoneTel ? (
+                <a href={`tel:${CHURCH.phoneTel}`} className="underline-offset-4 hover:underline">
+                  {CHURCH.phone}
+                </a>
+              ) : (
+                CHURCH.phone
+              )}
             </p>
           </div>
           <Link
             href="/about"
-            className="mt-auto inline-block pt-6 text-[13px] font-medium underline-offset-4 hover:underline"
+            className="mt-auto inline-flex min-h-11 items-center pt-6 text-[13px] font-medium underline-offset-4 hover:underline"
             style={{ color: "var(--accent-strong)" }}
           >
             지도와 주차 안내 보기 →
@@ -44,27 +49,33 @@ export function HomeVisit() {
           style={{ background: "var(--banner-bg)", borderColor: "var(--banner-border)" }}
         >
           <p
-            className="mx-auto max-w-[24ch] text-[20px] leading-[1.6] text-[#f6f3ea] sm:text-[24px]"
-            style={{ fontFamily: "var(--font-display)", fontWeight: 600, textWrap: "balance" }}
+            className="mx-auto max-w-[24ch] text-[20px] leading-[1.6] sm:text-[24px]"
+            // 배너는 테마 무관 네이비 — 테마 의존 --cta-fg(다크=미드나잇)를 쓰면 dark-on-dark 가 된다.
+            style={{ fontFamily: "var(--font-display)", fontWeight: 600, textWrap: "balance", color: "rgb(var(--on-banner-rgb))" }}
           >
             {CHURCH.name}에 처음 오셨나요?
           </p>
-          <p className="mx-auto mt-3 max-w-[32ch] text-[14px] leading-7 text-[#f6f3ea]/75" style={{ textWrap: "balance" }}>
+          {/* 배너는 항상 딥네이비(라이트·다크 모두) — 뮤티드 크림 텍스트엔 안정적인 크림 리터럴을 쓴다.
+              중앙에 --on-banner(또는 --cta-fg-rgb) 토큰이 생기면 rgba(var(--on-banner), a) 로 교체할 것. */}
+          <p
+            className="mx-auto mt-3 max-w-[32ch] text-[14px] leading-7"
+            style={{ textWrap: "balance", color: "rgba(var(--on-banner-rgb), 0.75)" }}
+          >
             예배 시간, 오시는 길, 새가족 안내를 한 번에 확인해보세요.
           </p>
           <Link
             href="/welcome"
-            className="mt-7 inline-flex min-h-11 items-center rounded-full bg-[#f6f3ea] px-8 py-3 text-[14px] font-medium transition-transform hover:-translate-y-0.5 motion-reduce:transform-none"
-            style={{ color: "var(--banner-bg)" }}
+            className="mt-7 inline-flex min-h-11 items-center rounded-full px-8 py-3 text-[14px] font-medium transition-transform hover:-translate-y-0.5 motion-reduce:transform-none"
+            style={{ background: "rgb(var(--on-banner-rgb))", color: "var(--banner-bg)" }}
           >
             새가족 안내 보기
           </Link>
-          <div className="mt-4 flex items-center gap-4 text-[13px] text-[#f6f3ea]/70">
-            <Link href="/worship" className="inline-flex min-h-11 items-center underline-offset-4 hover:text-[#f6f3ea] hover:underline">
+          <div className="mt-4 flex items-center gap-4 text-[13px]" style={{ color: "rgba(var(--on-banner-rgb), 0.7)" }}>
+            <Link href="/worship" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
               예배안내
             </Link>
-            <span aria-hidden className="h-3 w-px bg-[#f6f3ea]/25" />
-            <Link href="/about" className="inline-flex min-h-11 items-center underline-offset-4 hover:text-[#f6f3ea] hover:underline">
+            <span aria-hidden className="h-3 w-px" style={{ background: "rgba(var(--on-banner-rgb), 0.25)" }} />
+            <Link href="/about" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
               오시는 길
             </Link>
           </div>

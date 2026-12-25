@@ -27,7 +27,7 @@ function profileUpdateError(error: ApiError): string {
     return `표시 이름은 ${MAX_NAME_LENGTH}자 이하여야 합니다.`;
   }
   if (detail.includes("profile image url must be http(s)")) {
-    return "프로필 이미지 URL은 http:// 또는 https:// 로 시작해야 합니다.";
+    return "프로필 이미지 URL은 https:// 로 시작해야 합니다.";
   }
   if (detail.includes("profile image url is too long")) {
     return `프로필 이미지 URL은 ${MAX_PROFILE_IMAGE_URL_LENGTH}자 이하여야 합니다.`;
@@ -111,7 +111,14 @@ function ProfileEditForm({ profile }: { profile: UserProfile }) {
     setError("");
     try {
       const response = await updateProfile(
-        { name: validation.name, profileImageUrl: validation.profileImageUrl, notifyCampaignUpdates: profile?.notifyCampaignUpdates ?? true },
+        {
+          name: validation.name,
+          profileImageUrl: validation.profileImageUrl,
+          // 요청 DTO 기본값이 true 라, 빠뜨린 알림 설정은 저장 시 켜짐으로 초기화된다 — 전부 전달한다.
+          notifyEventUpdates: profile?.notifyEventUpdates ?? true,
+          notifyComments: profile?.notifyComments ?? true,
+          notifyLikes: profile?.notifyLikes ?? true,
+        },
       );
       if (getSessionId() !== requestToken) return;
       setSession(response.profile.name);
@@ -255,15 +262,14 @@ function ProfileEditForm({ profile }: { profile: UserProfile }) {
           <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
             <Link
               href="/mypage"
-              className="rounded-xl border px-6 py-3 text-center text-[13px]"
-              style={{ background: "var(--card)", borderColor: "var(--border)", color: "var(--foreground)" }}
+              className="rounded-xl border px-6 py-3 text-center text-[13px] cta-outline"
             >
               취소
             </Link>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--cta-bg)] px-8 py-3 text-[13px] font-medium text-[var(--cta-fg)] transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-xl cta-solid px-8 py-3 text-[13px] font-medium disabled:cursor-wait disabled:opacity-50"
             >
               {submitting ? (
                 <>
@@ -297,14 +303,14 @@ export default function ProfileEditClient() {
           <StatePanel className="mx-auto min-h-72 max-w-2xl">
             <LogIn size={30} className="text-[var(--accent)]" />
             <p>프로필을 수정하려면 로그인이 필요합니다.</p>
-            <Link href="/login" className="rounded-full bg-[var(--cta-bg)] px-5 py-2 text-[13px] text-[var(--cta-fg)]">
+            <Link href="/login" className="rounded-full cta-solid px-5 py-2 text-[13px]">
               로그인 페이지로 이동
             </Link>
           </StatePanel>
         ) : error || !profile ? (
           <StatePanel className="mx-auto min-h-72 max-w-2xl" role="alert">
             <p>{error || "사용자 정보를 불러오지 못했습니다."}</p>
-            <button type="button" onClick={retry} className="rounded-full bg-[var(--cta-bg)] px-5 py-2 text-[13px] text-[var(--cta-fg)]">
+            <button type="button" onClick={retry} className="rounded-full cta-solid px-5 py-2 text-[13px]">
               다시 시도
             </button>
           </StatePanel>

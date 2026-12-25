@@ -10,13 +10,15 @@ import { getSessionId, clearSession } from "@/lib/auth";
 import { useAuthedRefresh } from "@/lib/use-authed-refresh";
 import { ReportButton, type ReportButtonHandle } from "@/components/report-button";
 import { AdminModerationButton } from "@/components/admin-moderation-button";
+import { PostPinButton } from "@/components/post-pin-button";
 import { PageShell } from "@/components/page-shell";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { isAdminOnlyCategory, type Post } from "@/data/posts";
-import type { Campaign } from "@/data/campaigns";
+import type { Event } from "@/data/events";
 import { PostDetailComments } from "./post-detail-comments";
 import { PostDetailHero } from "./post-detail-hero";
 import { SermonDetail } from "./sermon-detail";
+import { BulletinDetail } from "./bulletin-detail";
 
 /** 상세 우상단 ⋯ 메뉴 — 링크 복사와 신고(공지·주보 제외)를 담는다. */
 function PostActionsMenu({ postId, canReport }: { postId: string; canReport: boolean }) {
@@ -105,7 +107,7 @@ function PostActionsMenu({ postId, canReport }: { postId: string; canReport: boo
   );
 }
 
-export default function PostDetailClient({ post, linkedCampaign }: { post: Post; linkedCampaign: Campaign | null }) {
+export default function PostDetailClient({ post, linkedEvent }: { post: Post; linkedEvent: Event | null }) {
   const router = useRouter();
   const p = post;
   const [idx, setIdx] = useState(0);
@@ -122,6 +124,8 @@ export default function PostDetailClient({ post, linkedCampaign }: { post: Post;
   const confirm = useConfirm();
   // 설교는 전용 레이아웃(영상 중심 + 말씀 요약·나눔 질문 섹션)으로 분기한다.
   const isSermon = p.category === "SERMON";
+  // 주보는 PDF 인라인 뷰어 전용 레이아웃으로 분기한다(좋아요 비노출은 공식 소식 공통).
+  const isBulletin = p.category === "BULLETIN";
 
   const { refreshing, invalidatePending } = useAuthedRefresh<Post>(
     `/api/posts/${p.id}`,
@@ -237,11 +241,13 @@ export default function PostDetailClient({ post, linkedCampaign }: { post: Post;
           {/* 카테고리에 맞는 목록으로 돌려보낸다 — 소식에서 온 공지·주보가 교제로 떨어지지 않게. */}
           {(() => {
             const back =
-              p.category === "NOTICE" || p.category === "BULLETIN"
-                ? { href: "/news", label: "소식으로 돌아가기" }
-                : p.category === "SERMON"
-                  ? { href: "/sermons", label: "설교로 돌아가기" }
-                  : { href: "/feed", label: "교제로 돌아가기" };
+              p.category === "BULLETIN"
+                ? { href: "/bulletin", label: "주보로 돌아가기" }
+                : p.category === "NOTICE"
+                  ? { href: "/news", label: "소식으로 돌아가기" }
+                  : p.category === "SERMON"
+                    ? { href: "/sermons", label: "설교로 돌아가기" }
+                    : { href: "/feed", label: "교제로 돌아가기" };
             return (
               <button
                 type="button"
@@ -275,6 +281,7 @@ export default function PostDetailClient({ post, linkedCampaign }: { post: Post;
             </div>
           ) : (
             <div className="flex items-center gap-2">
+              <PostPinButton post={p} />
               <AdminModerationButton targetType="POST" targetId={p.id} />
               {/* 교회 공식 소식(공지·주보)은 신고 대상이 아니다 — 메뉴에는 링크 복사만 남는다 */}
               <PostActionsMenu postId={p.id} canReport={!isAdminOnlyCategory(p.category)} />
@@ -290,10 +297,18 @@ export default function PostDetailClient({ post, linkedCampaign }: { post: Post;
             refreshing={refreshing}
             onBookmark={() => void onBookmark()}
           />
+        ) : isBulletin ? (
+          <BulletinDetail
+            post={p}
+            bookmarked={bookmarked}
+            bookmarking={bookmarking}
+            refreshing={refreshing}
+            onBookmark={() => void onBookmark()}
+          />
         ) : (
         <PostDetailHero
           post={p}
-          linkedCampaign={linkedCampaign}
+          linkedEvent={linkedEvent}
           idx={idx}
           imageFailed={imageFailed}
           likes={likes}
@@ -314,7 +329,7 @@ export default function PostDetailClient({ post, linkedCampaign }: { post: Post;
           }}
           onLike={() => void onLike()}
           onBookmark={() => void onBookmark()}
-          onOpenCampaign={(id) => router.push(`/campaigns/${id}`)}
+          onOpenEvent={(id) => router.push(`/events/${id}`)}
           onScrollToComments={() => commentSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         )}

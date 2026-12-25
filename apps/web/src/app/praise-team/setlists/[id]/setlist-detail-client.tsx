@@ -391,7 +391,7 @@ function AssignmentItem({
         <AttendanceBadge status={assignment.status} />
       </div>
       {showMemo && assignment.memo ? (
-        <p className="mt-1.5 pl-23 text-[12px]" style={{ color: "var(--foreground-muted)" }}>
+        <p className="mt-1.5 pl-24 text-[12px]" style={{ color: "var(--foreground-muted)" }}>
           메모: {assignment.memo}
         </p>
       ) : null}
@@ -473,6 +473,7 @@ function SongItem({ song, myParts }: { song: PraiseSetlistSong; myParts: PraiseP
                         src={link.url}
                         alt={link.label}
                         loading="lazy"
+                        referrerPolicy="no-referrer"
                         className="h-40 w-auto max-w-full object-contain"
                         style={{ background: "var(--panel)" }}
                       />
@@ -609,8 +610,7 @@ function MyAttendanceCard({
           type="button"
           onClick={() => void save()}
           disabled={saving}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-6 text-[13px] font-medium text-[var(--cta-fg)] disabled:opacity-60"
-          style={{ background: "var(--cta-bg)" }}
+          className="cta-solid inline-flex min-h-11 items-center gap-1.5 rounded-full px-6 text-[13px] font-medium disabled:opacity-60"
         >
           <ClipboardCheck size={14} aria-hidden />
           {saving ? "저장 중…" : "저장"}

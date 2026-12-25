@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { submitNewFamily } from "@/data/new-family";
@@ -56,17 +57,22 @@ export function NewFamilyRegisterForm() {
     event.preventDefault();
     if (submitting) return;
 
+    // 검증 실패 시 문제 필드로 포커스를 옮긴다 — 키보드·스크린리더 사용자가 오류 지점을 바로 찾도록.
+    const fail = (fieldId: string, text: string) => {
+      setStatus({ type: "error", text });
+      document.getElementById(fieldId)?.focus();
+    };
     if (!fields.name.trim()) {
-      setStatus({ type: "error", text: "이름을 입력해 주세요." });
+      fail("nf-name", "이름을 입력해 주세요.");
       return;
     }
     const trimmedPhone = fields.phone.trim();
     if (!/^[0-9+\-() ]{7,20}$/.test(trimmedPhone)) {
-      setStatus({ type: "error", text: "연락처를 숫자와 - 로 입력해 주세요. (예: 010-1234-5678)" });
+      fail("nf-phone", "연락처를 숫자와 - 로 입력해 주세요. (예: 010-1234-5678)");
       return;
     }
     if (!consent) {
-      setStatus({ type: "error", text: "개인정보 수집·이용에 동의해 주셔야 신청할 수 있습니다." });
+      fail("nf-consent", "개인정보 수집·이용에 동의해 주셔야 신청할 수 있습니다.");
       return;
     }
 
@@ -96,18 +102,12 @@ export function NewFamilyRegisterForm() {
     <form
       onSubmit={submit}
       noValidate
+      aria-label="새가족 등록 신청"
       className="space-y-4 rounded-3xl border p-6 sm:p-8"
       style={{ background: "var(--card)", borderColor: "var(--border)" }}
     >
-      <h2 className="text-[20px]" style={{ fontFamily: "var(--font-display)", fontWeight: 600, color: "var(--heading)" }}>
-        새가족 등록 신청
-      </h2>
-      <p className="text-[13.5px] leading-6" style={{ color: "var(--foreground-muted)" }}>
-        연락처를 남겨주시면 담당자가 인사드리고 예배와 새가족 안내를 도와드립니다. 등록은 의무가 아닙니다.
-      </p>
-
       <div>
-        <label htmlFor="nf-name" className="mb-1.5 block text-[12px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
+        <label htmlFor="nf-name" className="mb-1.5 block text-[13px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
           이름 <span className="normal-case tracking-normal" style={{ color: "var(--accent-strong)" }}>(필수)</span>
         </label>
         <input
@@ -124,7 +124,7 @@ export function NewFamilyRegisterForm() {
       </div>
 
       <div>
-        <label htmlFor="nf-phone" className="mb-1.5 block text-[12px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
+        <label htmlFor="nf-phone" className="mb-1.5 block text-[13px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
           연락처 <span className="normal-case tracking-normal" style={{ color: "var(--accent-strong)" }}>(필수)</span>
         </label>
         <input
@@ -143,8 +143,8 @@ export function NewFamilyRegisterForm() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="nf-visit" className="mb-1.5 block text-[12px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
-            방문 예정 예배 <span className="normal-case tracking-normal opacity-70">(선택)</span>
+          <label htmlFor="nf-visit" className="mb-1.5 block text-[13px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
+            방문 예정 예배 <span className="normal-case tracking-normal">(선택)</span>
           </label>
           <select
             id="nf-visit"
@@ -164,8 +164,8 @@ export function NewFamilyRegisterForm() {
         </div>
 
         <div>
-          <label htmlFor="nf-companion" className="mb-1.5 block text-[12px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
-            함께 오시는 분 <span className="normal-case tracking-normal opacity-70">(선택)</span>
+          <label htmlFor="nf-companion" className="mb-1.5 block text-[13px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
+            함께 오시는 분 <span className="normal-case tracking-normal">(선택)</span>
           </label>
           <select
             id="nf-companion"
@@ -186,8 +186,8 @@ export function NewFamilyRegisterForm() {
       </div>
 
       <div>
-        <label htmlFor="nf-note" className="mb-1.5 block text-[12px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
-          남기고 싶은 말 <span className="normal-case tracking-normal opacity-70">(선택)</span>
+        <label htmlFor="nf-note" className="mb-1.5 block text-[13px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
+          남기고 싶은 말 <span className="normal-case tracking-normal">(선택)</span>
         </label>
         <textarea
           id="nf-note"
@@ -202,7 +202,6 @@ export function NewFamilyRegisterForm() {
         />
       </div>
 
-      {/* TODO(교회 확인): 개인정보 처리방침 페이지가 생기면 아래 안내문에 링크를 연결한다. */}
       <div className="rounded-xl border px-4 py-3.5" style={{ borderColor: "var(--border)", background: "var(--panel)" }}>
         <label htmlFor="nf-consent" className="flex cursor-pointer items-start gap-3 text-[14px]" style={{ color: "var(--foreground)" }}>
           <input
@@ -216,13 +215,16 @@ export function NewFamilyRegisterForm() {
           />
           <span>
             새가족 안내를 위해 이름과 연락처를 수집·이용하는 것에 동의합니다.{" "}
-            <span className="text-[12.5px]" style={{ color: "var(--foreground-muted)" }}>
+            <span className="whitespace-nowrap text-[13px]" style={{ color: "var(--foreground-muted)" }}>
               (필수)
             </span>
           </span>
         </label>
-        <p className="mt-1.5 pl-8 text-[12.5px] leading-5" style={{ color: "var(--foreground-muted)" }}>
-          수집된 정보는 새가족 안내와 연락 목적으로만 사용됩니다.
+        <p className="mt-1.5 pl-8 text-[13px] leading-5" style={{ color: "var(--foreground-muted)" }}>
+          수집된 정보는 새가족 안내와 연락 목적으로만 사용됩니다.{" "}
+          <Link href="/privacy" className="underline underline-offset-2 hover:opacity-80" style={{ color: "var(--accent-strong)" }}>
+            개인정보처리방침
+          </Link>
         </p>
       </div>
 
@@ -244,8 +246,7 @@ export function NewFamilyRegisterForm() {
         type="submit"
         disabled={submitting}
         aria-busy={submitting}
-        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full py-3.5 text-[15px] font-medium disabled:opacity-50"
-        style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+        className="cta-solid inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full py-3.5 text-[15px] font-medium disabled:opacity-50"
       >
         {submitting ? <Loader2 size={15} className="animate-spin" aria-hidden /> : null}
         {submitting ? "접수 중…" : "등록 신청하기"}

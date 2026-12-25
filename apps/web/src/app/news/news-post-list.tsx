@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarHeart, MessageCircle, Paperclip } from "lucide-react";
+import { CalendarHeart, FileText, Megaphone, MessageCircle, Paperclip, type LucideIcon, Pin } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { FallbackImage } from "@/components/fallback-image";
 import { ListEmptyState } from "@/components/list-empty-state";
@@ -10,18 +10,42 @@ import { Pagination } from "@/components/ui/pagination";
 import { SearchField } from "@/components/search-field";
 import { StaggerItem } from "@/components/scroll-reveal";
 import {
+  NEWS_PAGE_SIZE,
   postCategoryBadge,
   postCategoryLabel,
+  postTimeLabel,
   type Post,
   type PostSearchResponse,
 } from "@/data/posts";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = NEWS_PAGE_SIZE;
 
 /** /news 에서 노출하는 교회 공식 소식 카테고리(탭 순서 고정). */
 const NEWS_CATEGORIES = ["NOTICE", "BULLETIN"] as const;
 
 type NewsCategory = (typeof NEWS_CATEGORIES)[number];
+
+/** 공식 채널 카테고리별 lucide 아이콘(썸네일·뱃지에서 이모지 대체). */
+const NEWS_CATEGORY_ICON: Record<NewsCategory, LucideIcon> = {
+  NOTICE: Megaphone,
+  BULLETIN: FileText,
+};
+
+/** 카테고리별 lucide 아이콘 렌더 — 컴포넌트를 render 중 생성하지 않도록 모듈 스코프 래퍼. */
+function CategoryIcon({
+  category,
+  size,
+  strokeWidth,
+  className,
+}: {
+  category: string;
+  size: number;
+  strokeWidth?: number;
+  className?: string;
+}) {
+  const Icon: LucideIcon = NEWS_CATEGORY_ICON[category as NewsCategory] ?? Megaphone;
+  return <Icon size={size} strokeWidth={strokeWidth} className={className} aria-hidden />;
+}
 
 type Result = { key: string; status: "success" | "error"; data: PostSearchResponse | null };
 
@@ -70,9 +94,9 @@ function NewsThumb({ post }: { post: Post }) {
       style={{ background: "var(--banner-bg)" }}
       aria-hidden
     >
-      <span style={{ fontSize: 18, lineHeight: 1 }}>{badge.emoji}</span>
+      <CategoryIcon category={post.category} size={20} strokeWidth={1.75} className="text-[var(--on-banner)]" />
       <span
-        className="text-[11.5px] tracking-[0.22em] text-[#f6f3ea]"
+        className="text-[11.5px] tracking-[0.22em] text-[var(--on-banner)]"
         style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}
       >
         {badge.label}
@@ -87,8 +111,8 @@ function NewsCard({ post, index }: { post: Post; index: number }) {
   const { title, summary } = splitTitleSummary(post.text);
   const hasAttachments = (post.attachments?.length ?? 0) > 0;
   return (
-    <StaggerItem index={index}>
-      <li>
+    <li>
+      <StaggerItem index={index}>
         <Link
           href={`/posts/${post.id}`}
           className="flex gap-4 rounded-2xl border p-4 transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-20px_rgba(0,0,0,0.35)] motion-reduce:transform-none sm:gap-5 sm:p-5"
@@ -100,11 +124,19 @@ function NewsCard({ post, index }: { post: Post; index: number }) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
                 style={{ background: "var(--accent-soft)", color: "var(--accent-strong)" }}
               >
-                <span aria-hidden>{badge.emoji}</span> {badge.label}
+                <CategoryIcon category={post.category} size={11} strokeWidth={2} /> {badge.label}
               </span>
+              {post.pinned ? (
+                <span
+                  className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                  style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+                >
+                  <Pin size={11} aria-hidden /> 고정
+                </span>
+              ) : null}
               {hasAttachments ? (
                 <span
                   className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
@@ -113,7 +145,7 @@ function NewsCard({ post, index }: { post: Post; index: number }) {
                   <Paperclip size={11} aria-hidden style={{ color: "var(--accent)" }} /> 첨부
                 </span>
               ) : null}
-              {post.campaignId ? (
+              {post.eventId ? (
                 <span
                   className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
                   style={{ borderColor: "var(--border)", color: "var(--foreground-muted)" }}
@@ -136,7 +168,7 @@ function NewsCard({ post, index }: { post: Post; index: number }) {
             <div className="mt-2.5 flex items-center gap-1.5 text-[12px]" style={{ color: "var(--foreground-muted)" }}>
               <span className="truncate">{post.author.name}</span>
               <span aria-hidden>·</span>
-              <span className="shrink-0">{post.time}</span>
+              <span className="shrink-0">{postTimeLabel(post)}</span>
               <span aria-hidden>·</span>
               <span className="flex shrink-0 items-center gap-1">
                 <MessageCircle size={12} aria-hidden /> {post.comments}
@@ -144,23 +176,29 @@ function NewsCard({ post, index }: { post: Post; index: number }) {
             </div>
           </div>
         </Link>
-      </li>
-    </StaggerItem>
+      </StaggerItem>
+    </li>
   );
 }
 
-/** 소식(/news) 전용 목록 — 공지·주보 탭(개수), 서버 검색(q), 카드 리스트. */
-export function NewsPostList() {
+/** 소식(/news) 전용 목록 — 공지·주보 탭(개수), 서버 검색(q), 카드 리스트.
+ * initialData: 서버 컴포넌트(ISR)가 선주입한 첫 탭 첫 페이지 — 첫 페인트·크롤러가 빈 목록을 보지 않는다. */
+export function NewsPostList({ initialData = null }: { initialData?: PostSearchResponse | null }) {
   const [category, setCategory] = useState<NewsCategory>(NEWS_CATEGORIES[0]);
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState("");
   const [retryTick, setRetryTick] = useState(0);
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<Result | null>(
+    initialData ? { key: `${NEWS_CATEGORIES[0]}:0::0`, status: "success", data: initialData } : null,
+  );
   const [counts, setCounts] = useState<Partial<Record<NewsCategory, number>>>({});
 
   const requestKey = `${category}:${page}:${query}:${retryTick}`;
 
   useEffect(() => {
+    // 현재 요청 key 의 결과(성공·실패 모두)가 이미 있으면 재요청하지 않는다 —
+    // SSR 선주입 데이터의 첫 마운트 중복 요청 방지 + 실패 시 재시도는 retryTick(새 key)으로만.
+    if (result?.key === requestKey) return;
     let cancelled = false;
     const params = new URLSearchParams({
       category,
@@ -179,7 +217,7 @@ export function NewsPostList() {
     return () => {
       cancelled = true;
     };
-  }, [category, page, query, retryTick, requestKey]);
+  }, [category, page, query, retryTick, requestKey, result]);
 
   // 탭 개수 — 카테고리별 size=1 병렬 호출로 totalElements 만 취한다. 실패한 탭은 개수를 숨긴다.
   useEffect(() => {
@@ -247,11 +285,11 @@ export function NewsPostList() {
       />
 
       {loading ? (
-        <p className="py-16 text-center text-[14px]" style={{ color: "var(--foreground-muted)" }}>
+        <p role="status" className="py-16 text-center text-[14px]" style={{ color: "var(--foreground-muted)" }}>
           불러오는 중입니다…
         </p>
       ) : result.status === "error" || !result.data ? (
-        <div className="py-16 text-center text-[14px]" style={{ color: "var(--foreground-muted)" }}>
+        <div role="alert" className="py-16 text-center text-[14px]" style={{ color: "var(--foreground-muted)" }}>
           목록을 불러오지 못했습니다.{" "}
           <button
             type="button"

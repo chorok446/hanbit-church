@@ -3,13 +3,26 @@
  * apps/web/.env.local 의 NEXT_PUBLIC_CHURCH_* 로 관리한다 — 키 목록은 .env.example 참고.
  * env 미설정 시 아래 자리표시 값으로 렌더링된다.
  */
+const phoneEnv = process.env.NEXT_PUBLIC_CHURCH_PHONE ?? "";
+
 export const CHURCH = {
   name: process.env.NEXT_PUBLIC_CHURCH_NAME ?? "한빛교회",
   nameEn: process.env.NEXT_PUBLIC_CHURCH_NAME_EN ?? "HANBIT CHURCH",
   pastor: process.env.NEXT_PUBLIC_CHURCH_PASTOR ?? "",
-  address: process.env.NEXT_PUBLIC_CHURCH_ADDRESS ?? "부산광역시 기장군 한빛면",
-  phone: process.env.NEXT_PUBLIC_CHURCH_PHONE ?? "051-000-0000",
-  email: process.env.NEXT_PUBLIC_CHURCH_EMAIL ?? "hanbit@church.kr",
+  address: process.env.NEXT_PUBLIC_CHURCH_ADDRESS ?? "서울특별시 한빛구 한빛로 1",
+  phone: phoneEnv || "051-000-0000",
+  /** tel: 링크용 정규화 번호 — 전 소비처가 이 값 하나만 쓴다. env 미설정이면 빈 값:
+   *  자리표시 번호로 실제 전화가 걸리지 않도록 소비처는 링크 대신 일반 텍스트로 렌더한다. */
+  phoneTel: phoneEnv.replace(/[^0-9+]/g, ""),
+  /** env 미설정이면 빈 값 — 자리표시 이메일이 푸터·연락처 같은 신뢰 표면에 노출되지 않도록 소비처는 줄을 숨긴다. */
+  email: process.env.NEXT_PUBLIC_CHURCH_EMAIL ?? "",
+} as const;
+
+/** 담임목사 인사 — 홈 인사(home-greeting)와 교회소개 인사말(greeting-section)이 공유하는 단일 소스.
+ *  TODO(교회 확인): 실제 인사말 확정 시 여기 한 곳만 바꾸면 두 화면에 함께 반영된다. */
+export const CHURCH_GREETING = {
+  lead: "하나님의 사랑 안에서, 이곳을 찾아주신 여러분을 기쁨으로 환영합니다.",
+  signature: `${CHURCH.name} 담임목사${CHURCH.pastor ? ` ${CHURCH.pastor}` : ""} 드림`,
 } as const;
 
 /** SNS·채널 링크. env 미설정(빈 값)이면 푸터에서 해당 아이콘을 숨긴다. */
@@ -17,6 +30,33 @@ export const CHURCH_LINKS = {
   youtube: process.env.NEXT_PUBLIC_CHURCH_YOUTUBE ?? "",
   instagram: process.env.NEXT_PUBLIC_CHURCH_INSTAGRAM ?? "",
   kakao: process.env.NEXT_PUBLIC_CHURCH_KAKAO ?? "",
+} as const;
+
+export type ChurchStaff = {
+  /** 직분 (담임목사·부목사·전도사 등) */
+  role: string;
+  /** 표시 이름. 빈 값이면 직분만 표시한다. */
+  name: string;
+  /** 담당 사역 한 줄 소개 (선택) */
+  note?: string;
+};
+
+// TODO(교회 확인): 실제 교역자·섬기는 분들 명단으로 교체. 담임목사 이름은 env(CHURCH.pastor)를 따른다.
+export const CHURCH_STAFF: ChurchStaff[] = [
+  { role: "담임목사", name: CHURCH.pastor, note: "말씀과 목양 전반을 섬깁니다." },
+  { role: "교육 담당", name: "", note: "주일학교·다음세대 교육을 섬깁니다." },
+  { role: "찬양 담당", name: "", note: "예배 찬양과 찬양팀을 섬깁니다." },
+  { role: "사무 간사", name: "", note: "교회 행정과 새가족 안내를 돕습니다." },
+];
+
+/** 헌금 계좌 안내(/giving). env 미설정(빈 값)이면 계좌 대신 교회 사무실 문의 안내로 대체된다.
+ *  kakaopay/toss 는 교회가 발급한 간편송금 딥링크(전체 URL). 빈 값이면 해당 버튼을 숨긴다. */
+export const CHURCH_GIVING = {
+  bank: process.env.NEXT_PUBLIC_CHURCH_BANK ?? "",
+  account: process.env.NEXT_PUBLIC_CHURCH_ACCOUNT ?? "",
+  holder: process.env.NEXT_PUBLIC_CHURCH_ACCOUNT_HOLDER ?? "",
+  kakaopay: process.env.NEXT_PUBLIC_CHURCH_KAKAOPAY ?? "",
+  toss: process.env.NEXT_PUBLIC_CHURCH_TOSS ?? "",
 } as const;
 
 export type WorshipService = {
@@ -90,5 +130,8 @@ export const MONTHLY_VERSES: MonthlyVerse[] = [
 ];
 
 export function verseOfMonth(date: Date = new Date()): MonthlyVerse {
-  return MONTHLY_VERSES[date.getMonth()];
+  // 서버 컴포넌트(히어로)에서 실행된다 — UTC 컨테이너에선 getMonth() 가 월말 자정~09시(KST) 사이
+  // 이전 달을 돌려주므로 월 경계를 KST 로 고정한다. postTimeLabel 과 같은 +09:00 고정 오프셋(DST 없음).
+  const kst = new Date(date.getTime() + 9 * 3_600_000);
+  return MONTHLY_VERSES[kst.getUTCMonth()];
 }

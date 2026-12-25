@@ -5,11 +5,9 @@ import { WORSHIP_SERVICES } from "@/data/church";
 /** 홈 예배 시간 요약 — 상세는 /worship. */
 export function WorshipSummary() {
   return (
-    <section className="px-6 py-20 transition-colors" style={{ background: "var(--surface)" }}>
+    <section className="px-6 pt-14 pb-20 transition-colors" style={{ background: "var(--surface)" }}>
       <div className="mx-auto max-w-5xl">
-        <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.3em]" style={{ color: "var(--accent-strong)" }}>
-          Worship
-        </p>
+        <span aria-hidden className="mb-4 block h-px w-12" style={{ background: "var(--accent)" }} />
         <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
           <h2
             className="text-[26px] sm:text-[30px]"
@@ -17,7 +15,7 @@ export function WorshipSummary() {
           >
             예배로 초대합니다
           </h2>
-          <Link href="/worship" className="text-[13px] underline underline-offset-4" style={{ color: "var(--foreground-muted)" }}>
+          <Link href="/worship" className="flex min-h-11 items-center text-[13px] underline underline-offset-4" style={{ color: "var(--foreground-muted)" }}>
             예배 안내 전체 보기
           </Link>
         </div>

@@ -2,8 +2,8 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useId, useState } from "react";
-import { Image as ImageIcon, Link2, Loader2, Plus, X } from "lucide-react";
-import { RichTextEditor } from "@/components/rich-text-editor";
+import { ChevronDown, ChevronUp, Image as ImageIcon, Link2, Loader2, Plus, X } from "lucide-react";
+import { RichTextEditor } from "@/components/rich-text-editor-dynamic";
 import { ImageFileUploadButton } from "@/components/image-file-upload-button";
 import { toast } from "sonner";
 import {
@@ -17,18 +17,16 @@ import {
   type PostComposeValues,
 } from "@/data/posts";
 
-export const POST_COMPOSE_DRAFT_KEY = "dasida:post-compose-draft";
+export const POST_COMPOSE_DRAFT_KEY = "hanbit:post-compose-draft";
 
 type PostComposeFormProps = {
   values: PostComposeValues;
   onChange: (values: PostComposeValues) => void;
-  campaigns: { id: string; title: string }[];
-  /** @deprecated 색상이 CSS 토큰으로 바뀌어 사용하지 않는다. 호출부 정리 후 제거 예정. */
-  dark?: boolean;
+  events: { id: string; title: string }[];
   fieldErrors?: Partial<Record<PostComposeField, string>>;
   onFieldErrorClear?: (field: PostComposeField) => void;
   textInputId?: string;
-  campaignInputId?: string;
+  eventInputId?: string;
   showDraftSaved?: boolean;
 };
 
@@ -54,6 +52,7 @@ function ImagePreview({ src, index }: { src: string; index: number }) {
       src={src}
       alt={`첨부 이미지 미리보기 ${index + 1}`}
       className="h-full w-full object-cover"
+      referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
     />
   );
@@ -62,11 +61,11 @@ function ImagePreview({ src, index }: { src: string; index: number }) {
 export function PostComposeForm({
   values,
   onChange,
-  campaigns,
+  events,
   fieldErrors = {},
   onFieldErrorClear,
   textInputId = "post-text",
-  campaignInputId = "post-campaign",
+  eventInputId = "post-event",
   showDraftSaved = false,
 }: PostComposeFormProps) {
   const tagInputId = useId();
@@ -83,6 +82,15 @@ export function PostComposeForm({
   };
 
   const patch = (partial: Partial<PostComposeValues>) => onChange({ ...values, ...partial });
+
+  /** 이미지 순서 이동. 첫 번째 이미지가 목록 썸네일이라 순서가 표현을 결정한다. */
+  const moveImage = (index: number, delta: number) => {
+    const target = index + delta;
+    if (target < 0 || target >= values.images.length) return;
+    const next = [...values.images];
+    [next[index], next[target]] = [next[target], next[index]];
+    patch({ images: next });
+  };
 
   const addTag = () => {
     const raw = tagInput.trim();
@@ -113,7 +121,7 @@ export function PostComposeForm({
     if (!raw) return;
 
     if (!isValidPostImageUrl(raw)) {
-      const message = "http:// 또는 https:// 로 시작하는 URL을 입력해주세요.";
+      const message = "https:// 로 시작하는 이미지 URL을 입력해주세요.";
       setImageInputError(message);
       toast.error(message);
       return;
@@ -135,17 +143,16 @@ export function PostComposeForm({
     onFieldErrorClear?.("images");
   };
 
-  const addUploadedImage = (url: string) => {
-    const normalized = Array.from(new Set([...values.images, url]));
-    if (normalized.length > POST_MAX_IMAGES) {
-      toast.error(`이미지는 최대 ${POST_MAX_IMAGES}개까지 가능합니다.`);
-      return;
-    }
+  const addUploadedImages = (urls: string[]) => {
+    const normalized = Array.from(new Set([...values.images, ...urls]));
     if (normalized.length === values.images.length) {
       toast.error("이미 추가된 이미지입니다.");
       return;
     }
-    patch({ images: normalized });
+    if (normalized.length > POST_MAX_IMAGES) {
+      toast.error(`이미지는 최대 ${POST_MAX_IMAGES}개까지 가능합니다.`);
+    }
+    patch({ images: normalized.slice(0, POST_MAX_IMAGES) });
     onFieldErrorClear?.("images");
   };
 
@@ -179,7 +186,7 @@ export function PostComposeForm({
           maxLength={POST_MAX_TEXT_LENGTH}
         />
         {fieldErrors.text ? (
-          <p id={textErrorId} className="mt-1.5 text-[12px] text-red-500" role="alert">
+          <p id={textErrorId} className="mt-1.5 text-[12px]" style={{ color: "var(--danger)" }} role="alert">
             {fieldErrors.text}
           </p>
         ) : null}
@@ -215,16 +222,17 @@ export function PostComposeForm({
               placeholder="https://example.com/image.jpg"
               aria-invalid={Boolean(fieldErrors.images || imageInputError)}
               aria-describedby={fieldErrors.images || imageInputError ? imageErrorId : undefined}
-              className="ui-control w-full rounded-xl py-2.5 pl-9 pr-3 text-[13px] placeholder:opacity-50"
-              style={controlStyle}
+              className="ui-control w-full rounded-xl text-[13px] placeholder:opacity-50"
+              // .ui-control 의 padding shorthand(레이어 밖이라 유틸리티보다 우선)가 pl-9 를 덮어써 아이콘과
+              // placeholder 가 겹쳤다. 인라인 padding 으로 아이콘 자리(왼쪽)를 확실히 비운다(인라인이 클래스보다 우선).
+              style={{ ...controlStyle, paddingLeft: "2.25rem", paddingRight: "0.75rem", paddingTop: "0.625rem", paddingBottom: "0.625rem" }}
             />
           </div>
           <button
             type="button"
             onClick={addImage}
             disabled={values.images.length >= POST_MAX_IMAGES}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-[13px] font-medium disabled:opacity-40"
-            style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+            className="cta-solid inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-[13px] font-medium disabled:opacity-40"
             aria-label="이미지 URL 추가"
           >
             <Plus size={14} aria-hidden />
@@ -232,61 +240,91 @@ export function PostComposeForm({
           </button>
           <ImageFileUploadButton
             disabled={values.images.length >= POST_MAX_IMAGES}
-            onUploaded={addUploadedImage}
+            maxFiles={Math.max(1, POST_MAX_IMAGES - values.images.length)}
+            onUploadedMany={addUploadedImages}
           />
         </div>
         {(fieldErrors.images || imageInputError) ? (
-          <p id={imageErrorId} className="mt-1.5 text-[12px] text-red-500" role="alert">
+          <p id={imageErrorId} className="mt-1.5 text-[12px]" style={{ color: "var(--danger)" }} role="alert">
             {fieldErrors.images ?? imageInputError}
           </p>
         ) : null}
 
         {values.images.length > 0 ? (
-          <ul className="mt-3 space-y-2" aria-label="추가된 이미지 목록">
-            {values.images.map((url, index) => (
-              <li
-                key={url}
-                className="flex items-center gap-3 rounded-xl p-2"
-                style={{
-                  background: "var(--border)",
-                  border: "1px solid var(--border)",
-                }}
-              >
-                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg">
-                  <ImagePreview src={url} index={index} />
-                </div>
-                <p className="min-w-0 flex-1 truncate text-[12px]" style={{ color: "var(--foreground)" }} title={url}>
-                  {url}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => patch({ images: values.images.filter((item) => item !== url) })}
-                  className="shrink-0 rounded-lg p-2 opacity-70 transition-opacity hover:opacity-100"
-                  aria-label={`이미지 URL 제거: ${url}`}
+          <>
+            <p className="mt-2 text-[11px] opacity-55" style={{ color: "var(--foreground)" }}>
+              첫 번째 이미지가 목록 썸네일로 노출됩니다. 화살표로 순서를 바꿀 수 있어요.
+            </p>
+            <ul className="mt-2 space-y-2" aria-label="추가된 이미지 목록">
+              {values.images.map((url, index) => (
+                <li
+                  key={url}
+                  className="rounded-xl p-2"
+                  style={{
+                    background: "var(--border)",
+                    border: "1px solid var(--border)",
+                  }}
                 >
-                  <X size={14} aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
+                  {/* 윗줄: 썸네일 + 조작 버튼(44px), 아랫줄: URL 전체 폭 — 버튼 확대로 줄어든 가독 폭 회복. */}
+                  <div className="flex items-center gap-3">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg">
+                      <ImagePreview src={url} index={index} />
+                    </div>
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => moveImage(index, -1)}
+                      disabled={index === 0}
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg opacity-70 transition-opacity hover:opacity-100 disabled:opacity-25"
+                      aria-label={`이미지 순서 위로: ${url}`}
+                    >
+                      <ChevronUp size={14} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveImage(index, 1)}
+                      disabled={index === values.images.length - 1}
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg opacity-70 transition-opacity hover:opacity-100 disabled:opacity-25"
+                      aria-label={`이미지 순서 아래로: ${url}`}
+                    >
+                      <ChevronDown size={14} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => patch({ images: values.images.filter((item) => item !== url) })}
+                      className="ml-1 inline-flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-[var(--danger-soft)]"
+                      style={{ color: "var(--danger)" }}
+                      aria-label={`이미지 URL 제거: ${url}`}
+                    >
+                      <X size={14} aria-hidden />
+                    </button>
+                    </div>
+                  </div>
+                  <p className="mt-1 min-w-0 truncate text-[12px]" style={{ color: "var(--foreground)" }} title={url}>
+                    {url}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : null}
       </div>
 
       <div>
-        <label htmlFor={campaignInputId} className="mb-2 block text-[12px] tracking-[0.2em] uppercase" style={labelStyle}>
+        <label htmlFor={eventInputId} className="mb-2 block text-[12px] tracking-[0.2em] uppercase" style={labelStyle}>
           행사 연결
         </label>
         <select
-          id={campaignInputId}
-          value={values.campaign}
-          onChange={(e) => patch({ campaign: e.target.value })}
+          id={eventInputId}
+          value={values.event}
+          onChange={(e) => patch({ event: e.target.value })}
           className="ui-control px-3 py-2.5"
           style={controlStyle}
         >
           <option value="">없음</option>
-          {campaigns.map((campaign) => (
-            <option key={campaign.id} value={campaign.id}>
-              {campaign.title}
+          {events.map((event) => (
+            <option key={event.id} value={event.id}>
+              {event.title}
             </option>
           ))}
         </select>
@@ -341,7 +379,7 @@ export function PostComposeForm({
           />
         </div>
         {fieldErrors.tags ? (
-          <p id={tagErrorId} className="mt-1.5 text-[12px] text-red-500" role="alert">
+          <p id={tagErrorId} className="mt-1.5 text-[12px]" style={{ color: "var(--danger)" }} role="alert">
             {fieldErrors.tags}
           </p>
         ) : null}
@@ -364,7 +402,7 @@ export function usePostComposeDraft(
         text: typeof draft.text === "string" ? draft.text : "",
         images: Array.isArray(draft.images) ? draft.images.filter((item) => typeof item === "string") : [],
         tags: Array.isArray(draft.tags) ? draft.tags.filter((item) => typeof item === "string") : [],
-        campaign: typeof draft.campaign === "string" ? draft.campaign : "",
+        event: typeof draft.event === "string" ? draft.event : "",
         category: typeof draft.category === "string" ? draft.category : undefined,
       });
     } catch {
@@ -378,7 +416,7 @@ export function usePostComposeDraft(
       values.text.trim().length > 0 ||
       values.images.length > 0 ||
       values.tags.length > 0 ||
-      values.campaign.trim().length > 0;
+      values.event.trim().length > 0;
 
     if (!hasContent) {
       localStorage.removeItem(POST_COMPOSE_DRAFT_KEY);
@@ -392,7 +430,7 @@ export function usePostComposeDraft(
     values.text.trim().length > 0 ||
     values.images.length > 0 ||
     values.tags.length > 0 ||
-    values.campaign.trim().length > 0;
+    values.event.trim().length > 0;
 
   const clearDraft = () => {
     localStorage.removeItem(POST_COMPOSE_DRAFT_KEY);
@@ -422,8 +460,7 @@ export function PostComposeSubmitButton({
       onClick={onClick}
       disabled={disabled || submitting}
       aria-busy={submitting}
-      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl py-3 font-medium disabled:opacity-40"
-      style={{ background: "var(--cta-bg)", color: "var(--cta-fg)" }}
+      className="cta-solid inline-flex flex-1 items-center justify-center gap-2 rounded-xl py-3 font-medium disabled:opacity-40"
     >
       {submitting ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
       {submitting ? pendingLabel : idleLabel}

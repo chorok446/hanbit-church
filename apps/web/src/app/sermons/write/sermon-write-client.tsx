@@ -10,7 +10,7 @@ import { PageShell } from "@/components/page-shell";
 import { StaffContentGuard } from "@/components/staff-content-guard";
 import { PostAttachmentsEditor } from "@/components/post-attachments-editor";
 import { PostComposeSubmitButton } from "@/components/post-compose-form";
-import { RichTextEditor } from "@/components/rich-text-editor";
+import { RichTextEditor } from "@/components/rich-text-editor-dynamic";
 import { splitRichBodyHtml } from "@/lib/rich-body-html";
 import { richTextPlainLength } from "@/lib/rich-text-length";
 import { POST_MAX_TEXT_LENGTH, normalizePostTags, type PostAttachment } from "@/data/posts";
@@ -115,7 +115,7 @@ export function SermonWriteClient() {
         text: body,
         images: summaryImages,
         tags: normalizePostTags(["#설교", SERMON_SERVICE_TAGS[serviceType]]),
-        campaignId: null,
+        eventId: null,
         category: "SERMON",
         // 설교도 STAFF_WRITE 카테고리라 첨부(악보·자료 PDF) 허용 — 서버 normalizeAttachments 와 동일.
         attachments,

@@ -10,7 +10,7 @@ import { useCurrentUserProfile } from "@/lib/use-current-user-profile";
 import { ActivitySummary } from "./activity-summary";
 import { MyPostsGrid } from "./my-posts-grid";
 import { SavedTabPanel } from "./saved-tab-panel";
-import { UserCampaignsList } from "./joined-campaigns-list";
+import { UserEventsList } from "./joined-events-list";
 import { ReportsList } from "./reports-list";
 import { AccessLogsList } from "./access-logs-list";
 import { MypageAccountPanel } from "./mypage-account-panel";
@@ -31,9 +31,9 @@ export default function MyPageClient() {
   const searchParams = useSearchParams();
   const { profile, loading, error, isLoggedIn, retry } = useCurrentUserProfile();
   const [emailOverride, setEmailOverride] = useState<{ userId: number; email: string } | null>(null);
-  const [savedCampaignPage, setSavedCampaignPage] = useState(0);
+  const [savedEventPage, setSavedEventPage] = useState(0);
 
-  // TODO(권한: 사역 담당자 역할 도입 시 확장) — 개설 행사 탭은 현재 관리자 전용
+  // 개설 행사 탭 — 행사 개설 권한(최고 관리자·운영자·사역 담당자)과 동일 기준.
   const isAdmin = getAdminPermissions(profile?.role).canManageEvents;
   const requestedTab = parseMypageTab(searchParams.get("tab"));
   const tab = requestedTab === "created" && !isAdmin ? DEFAULT_MYPAGE_TAB : requestedTab;
@@ -53,7 +53,7 @@ export default function MyPageClient() {
   );
 
   const onSelectTab = useCallback((nextTab: MypageTab) => {
-    if (nextTab !== "saved") setSavedCampaignPage(0);
+    if (nextTab !== "saved") setSavedEventPage(0);
     navigate(nextTab, 0);
   }, [navigate]);
   const onPageChange = useCallback((nextPage: number) => navigate(tab, nextPage), [navigate, tab]);
@@ -73,7 +73,7 @@ export default function MyPageClient() {
             <StatePanel className="mx-auto min-h-72 max-w-3xl">
               <LogIn size={30} className="text-[var(--accent)]" />
               <p>마이페이지를 보려면 로그인이 필요합니다.</p>
-              <Link href="/login" className="rounded-full bg-[var(--cta-bg)] px-5 py-2 text-[13px] text-[var(--cta-fg)]">
+              <Link href="/login" className="rounded-full cta-solid px-5 py-2 text-[13px]">
                 로그인 페이지로 이동
               </Link>
             </StatePanel>
@@ -82,7 +82,7 @@ export default function MyPageClient() {
           <div className="px-6 pt-32">
             <StatePanel className="mx-auto min-h-72 max-w-3xl" role="alert">
               <p>{error || "사용자 정보를 불러오지 못했습니다."}</p>
-              <button type="button" onClick={retry} className="rounded-full bg-[var(--cta-bg)] px-5 py-2 text-[13px] text-[var(--cta-fg)]">
+              <button type="button" onClick={retry} className="rounded-full cta-solid px-5 py-2 text-[13px]">
                 다시 시도
               </button>
             </StatePanel>
@@ -98,14 +98,14 @@ export default function MyPageClient() {
                   <MyPostsGrid page={page} onPageChange={onPageChange} />
                 </div>
               ) : null}
-              {tab === "campaigns" ? (
-                <div role="tabpanel" id="mypage-panel-campaigns" aria-labelledby="mypage-tab-campaigns">
-                  <UserCampaignsList mode="joined" page={page} onPageChange={onPageChange} />
+              {tab === "events" ? (
+                <div role="tabpanel" id="mypage-panel-events" aria-labelledby="mypage-tab-events">
+                  <UserEventsList mode="joined" page={page} onPageChange={onPageChange} />
                 </div>
               ) : null}
               {tab === "created" && isAdmin ? (
                 <div role="tabpanel" id="mypage-panel-created" aria-labelledby="mypage-tab-created">
-                  <UserCampaignsList mode="created" page={page} onPageChange={onPageChange} />
+                  <UserEventsList mode="created" page={page} onPageChange={onPageChange} />
                 </div>
               ) : null}
               {tab === "saved" ? (
@@ -113,8 +113,8 @@ export default function MyPageClient() {
                   <SavedTabPanel
                     page={page}
                     onPageChange={onPageChange}
-                    campaignPage={savedCampaignPage}
-                    onCampaignPageChange={setSavedCampaignPage}
+                    eventPage={savedEventPage}
+                    onEventPageChange={setSavedEventPage}
                   />
                 </div>
               ) : null}
@@ -123,6 +123,7 @@ export default function MyPageClient() {
                   <MypageAccountPanel
                     currentEmail={(displayedProfile ?? profile).email}
                     profileName={profile.name}
+                    twoFactorEnabled={profile.twoFactorEnabled ?? false}
                     onEmailChanged={(email) => setEmailOverride({ userId: profile.id, email })}
                   />
                 </div>

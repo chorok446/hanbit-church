@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { Image as ImageIcon } from "lucide-react";
 import { CurrentUserAvatar } from "@/components/current-user-avatar";
 import { FallbackImage } from "@/components/fallback-image";
-import { apiGet, apiPost, ApiError } from "@/lib/api";
+import { PostText } from "@/components/post-text";
+import { apiPost, ApiError } from "@/lib/api";
+import { fetchLinkableEvents } from "@/data/events";
 import { clearSession, getSessionId } from "@/lib/auth";
 import { useAuthSession } from "@/lib/use-auth-session";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -35,7 +37,7 @@ const EMPTY_VALUES: PostComposeValues = {
   text: "",
   images: [],
   tags: [],
-  campaign: "",
+  event: "",
 };
 
 function composeHasContent(values: PostComposeValues): boolean {
@@ -43,7 +45,7 @@ function composeHasContent(values: PostComposeValues): boolean {
     values.text.trim().length > 0 ||
     values.images.length > 0 ||
     values.tags.length > 0 ||
-    values.campaign.trim().length > 0
+    values.event.trim().length > 0
   );
 }
 
@@ -54,8 +56,12 @@ export default function PostCreateClient() {
 
   const [values, setValues] = useState<PostComposeValues>(EMPTY_VALUES);
   const [category, setCategory] = useState<PostCategory>("SHARING");
+  // 익명 기도제목(PRAYER 전용) — 서버가 공개 응답에서 작성자를 마스킹한다.
+  const [anonymous, setAnonymous] = useState(false);
+  // 공개 범위(PRAYER 전용). MEMBERS = 로그인 교인만 열람.
+  const [visibility, setVisibility] = useState<"PUBLIC" | "MEMBERS">("PUBLIC");
   const [attachments, setAttachments] = useState<PostAttachment[]>([]);
-  const [campaigns, setCampaigns] = useState<{ id: string; title: string }[]>([]);
+  const [events, setEvents] = useState<{ id: string; title: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<PostComposeField, string>>>({});
 
@@ -87,7 +93,7 @@ export default function PostCreateClient() {
         text: draft.text,
         images: draft.images,
         tags: draft.tags,
-        campaign: draft.campaign,
+        event: draft.event,
       });
       if (draft.category && POST_CATEGORIES.some((item) => item.value === draft.category)) {
         setCategory(draft.category as PostCategory);
@@ -96,9 +102,9 @@ export default function PostCreateClient() {
   );
 
   useEffect(() => {
-    apiGet<{ id: string; title: string }[]>("/api/campaigns")
-      .then(setCampaigns)
-      .catch(() => setCampaigns([]));
+    fetchLinkableEvents()
+      .then(setEvents)
+      .catch(() => setEvents([]));
   }, []);
 
   useEffect(() => {
@@ -169,6 +175,9 @@ export default function PostCreateClient() {
         category: effectiveCategory,
         // 첨부는 스태프 카테고리(공지·주보·설교)에서만 — 서버 normalizeAttachments 와 동일.
         attachments: isStaffWriteCategory(effectiveCategory) ? attachments : [],
+        // 익명·공개 범위는 기도 카테고리에서만 유효 — 서버 검증과 동일 조건으로만 실어 보낸다.
+        anonymous: effectiveCategory === "PRAYER" && anonymous,
+        visibility: effectiveCategory === "PRAYER" ? visibility : "PUBLIC",
       });
       if (getSessionId() !== requestToken) return;
       clearDraft();
@@ -271,17 +280,15 @@ export default function PostCreateClient() {
                   내용은 빼고 작성해 주세요.
                 </div>
 
-                {/* TODO(백엔드: posts.visibility/anonymous 필드·접근 제어 도입 시 활성화)
-                    아래 공개 범위·익명 컨트롤은 아직 서버 스키마가 없어 "전체 공개"만 동작한다.
-                    준비 중 옵션을 활성화하려면 백엔드 필드 추가 후 payload 에 함께 실어야 한다. */}
                 <div>
                   <label htmlFor="post-visibility" className="mb-2 block text-[12px] tracking-[0.2em] uppercase" style={{ color: "var(--foreground-muted)" }}>
                     공개 범위
                   </label>
                   <select
                     id="post-visibility"
-                    value="public"
-                    onChange={() => {}}
+                    value={visibility === "MEMBERS" ? "members" : "public"}
+                    onChange={(e) => setVisibility(e.target.value === "members" ? "MEMBERS" : "PUBLIC")}
+                    disabled={submitting}
                     className="ui-control px-3 py-2.5"
                     style={{
                       background: "var(--card)",
@@ -290,18 +297,22 @@ export default function PostCreateClient() {
                     }}
                   >
                     <option value="public">전체 공개</option>
-                    <option value="members" disabled>
-                      교인만 공개 (준비 중)
-                    </option>
+                    <option value="members">교인만 공개 (로그인한 교우만 볼 수 있어요)</option>
                     <option value="prayer-team" disabled>
                       기도팀만 공개 (준비 중)
                     </option>
                   </select>
                 </div>
 
-                <label className="flex items-center gap-2 text-[13px] opacity-60" style={{ color: "var(--foreground)" }}>
-                  <input type="checkbox" disabled checked={false} readOnly className="accent-[var(--accent-strong)]" />
-                  익명으로 올리기 (준비 중)
+                <label className="flex cursor-pointer items-center gap-2 text-[13px]" style={{ color: "var(--foreground)" }}>
+                  <input
+                    type="checkbox"
+                    checked={anonymous}
+                    onChange={(e) => setAnonymous(e.target.checked)}
+                    disabled={submitting}
+                    className="h-4 w-4 accent-[var(--accent-strong)]"
+                  />
+                  익명으로 올리기 — 작성자가 &ldquo;익명&rdquo;으로 표시됩니다
                 </label>
               </div>
             ) : null}
@@ -313,7 +324,7 @@ export default function PostCreateClient() {
             <PostComposeForm
               values={values}
               onChange={setValues}
-              campaigns={campaigns}
+              events={events}
               fieldErrors={fieldErrors}
               onFieldErrorClear={clearFieldError}
               showDraftSaved={draftSaved}
@@ -395,9 +406,14 @@ export default function PostCreateClient() {
                 </div>
               )}
               <div className="space-y-3 p-4">
-                <p style={{ color: "var(--foreground)", fontSize: 14, lineHeight: 1.6 }}>
-                  {values.text || <span className="opacity-40">내용이 여기에 표시됩니다…</span>}
-                </p>
+                {/* 본문은 리치 HTML(tiptap 출력)이라 raw 로 렌더하면 <p> 태그가 그대로 노출된다 — 상세/에디터 미리보기와 동일하게 PostText 로 렌더. */}
+                {values.text.trim() ? (
+                  <PostText text={values.text} style={{ color: "var(--foreground)", fontSize: 14, lineHeight: 1.6 }} />
+                ) : (
+                  <p className="opacity-40" style={{ color: "var(--foreground)", fontSize: 14, lineHeight: 1.6 }}>
+                    내용이 여기에 표시됩니다…
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-1.5">
                   {values.tags.map((tag) => (
                     <span

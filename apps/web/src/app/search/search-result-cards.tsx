@@ -6,38 +6,38 @@ import { AuthorHeader } from "@/components/author-header";
 import { Avatar } from "@/components/avatar";
 import { FallbackImage } from "@/components/fallback-image";
 import { ReportButton } from "@/components/report-button";
-import { campaignRecruitMeta, type Campaign } from "@/data/campaigns";
-import { postCategoryBadge, type Post } from "@/data/posts";
+import { eventRecruitMeta, type Event } from "@/data/events";
+import { postCategoryBadge, postTimeLabel, type Post } from "@/data/posts";
 import type { PublicUser } from "@/data/users";
 import { progressPercent } from "@/lib/progress";
 import { richTextPlainPreview } from "@/lib/rich-text-length";
 import { SearchHighlight } from "./search-highlight";
 
-export function CampaignResultCard({ campaign, highlight }: { campaign: Campaign; highlight?: string }) {
-  const progress = progressPercent(campaign.joined, campaign.capacity);
-  const meta = campaignRecruitMeta(campaign);
+export function EventResultCard({ event, highlight }: { event: Event; highlight?: string }) {
+  const progress = progressPercent(event.joined, event.capacity);
+  const meta = eventRecruitMeta(event);
 
   return (
     <div className="relative">
       <ReportButton
-        targetType="CAMPAIGN"
-        targetId={campaign.id}
-        ownedByMe={campaign.ownedByMe}
+        targetType="EVENT"
+        targetId={event.id}
+        ownedByMe={event.ownedByMe}
         className="absolute left-3 top-3 z-20 !px-2.5 !py-1.5"
       />
       <Link
-        href={`/campaigns/${campaign.id}`}
-        className="group block overflow-hidden rounded-2xl border transition-transform hover:-translate-y-1"
+        href={`/events/${event.id}`}
+        className="card-lift group block overflow-hidden rounded-2xl border"
         style={{
           background: "var(--card)",
           borderColor: "var(--border)",
         }}
       >
         <div className="relative aspect-[16/9] overflow-hidden">
-          {campaign.thumb ? (
+          {event.thumb ? (
             <FallbackImage
-              src={campaign.thumb}
-              alt={`${campaign.title} 행사 이미지`}
+              src={event.thumb}
+              alt={`${event.title} 행사 이미지`}
               thumbnail
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
@@ -56,10 +56,10 @@ export function CampaignResultCard({ campaign, highlight }: { campaign: Campaign
         <div className="space-y-3 p-5">
           <div>
             <h3 className="line-clamp-1 text-[17px] font-semibold" style={{ color: "var(--foreground)" }}>
-              <SearchHighlight text={campaign.title} query={highlight} />
+              <SearchHighlight text={event.title} query={highlight} />
             </h3>
             <p className="mt-1.5 line-clamp-2 text-[13px] leading-6 opacity-65" style={{ color: "var(--foreground)" }}>
-              <SearchHighlight text={campaign.summary} query={highlight} />
+              <SearchHighlight text={event.summary} query={highlight} />
             </p>
           </div>
           <div>
@@ -68,9 +68,9 @@ export function CampaignResultCard({ campaign, highlight }: { campaign: Campaign
             </div>
             <div className="mt-2 flex items-center justify-between text-[11px] opacity-60" style={{ color: "var(--foreground)" }}>
               <span className="flex items-center gap-1.5">
-                <Users size={12} /> {campaign.joined} / {campaign.capacity}명
+                <Users size={12} /> {event.joined} / {event.capacity}명
               </span>
-              <span>{campaign.daysLeftLabel}</span>
+              <span>{event.daysLeftLabel}</span>
             </div>
           </div>
         </div>
@@ -84,7 +84,7 @@ export function UserResultCard({ user, highlight }: { user: PublicUser; highligh
   return (
     <Link
       href={`/users/${user.id}`}
-      className="flex items-center gap-3 rounded-2xl border p-4 transition-transform hover:-translate-y-0.5"
+      className="card-lift flex items-center gap-3 rounded-2xl border p-4"
       style={{ background: "var(--card)", borderColor: "var(--border)" }}
     >
       <Avatar name={user.name} verified={user.verified} src={user.profileImageUrl ?? undefined} size={44} />
@@ -107,7 +107,7 @@ export function PostResultCard({ post, highlight }: { post: Post; highlight?: st
 
   return (
     <article
-      className="group overflow-hidden rounded-2xl border transition-transform hover:-translate-y-1"
+      className="card-lift group overflow-hidden rounded-2xl border"
       style={{
         background: "var(--card)",
         borderColor: "var(--border)",
@@ -121,14 +121,14 @@ export function PostResultCard({ post, highlight }: { post: Post; highlight?: st
           verified={post.author.verified}
           profileImageUrl={post.author.profileImageUrl}
           authorId={post.authorId}
-          time={post.time}
+          time={postTimeLabel(post)}
           timeClassName="text-[11px] opacity-50"
         />
         <span
           className="shrink-0 rounded-full px-2 py-0.5 text-[11px]"
           style={{ background: "var(--accent-soft)", color: "var(--accent-strong)" }}
         >
-          {badge.emoji} {badge.label}
+          {badge.label}
         </span>
         {post.bookmarkedByMe ? <Bookmark size={15} fill="var(--accent)" className="shrink-0 text-[var(--accent)]" /> : null}
       </div>
@@ -143,7 +143,7 @@ export function PostResultCard({ post, highlight }: { post: Post; highlight?: st
             />
           </div>
         ) : (
-          <div className="flex aspect-[16/9] items-center justify-center bg-gradient-to-br from-[var(--heading)] to-[#2d666c] px-6 text-center text-[13px] leading-6 text-white/75">
+          <div className="flex aspect-[16/9] items-center justify-center bg-gradient-to-br from-[var(--banner-bg)] to-[var(--banner-bg-soft)] px-6 text-center text-[13px] leading-6 text-white/75">
             {richTextPlainPreview(post.text, 90)}
           </div>
         )}

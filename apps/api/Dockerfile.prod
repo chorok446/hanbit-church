@@ -12,14 +12,24 @@ RUN --mount=type=cache,target=/root/.gradle \
   && ./gradlew bootJar --no-daemon -x test
 
 FROM eclipse-temurin:21-jre-jammy AS runtime
+# 로그 타임스탬프·JVM 기본 시간대 — 도메인 Clock 은 코드에서 KST 고정이지만 로그도 맞춘다.
+ENV TZ=Asia/Seoul
 WORKDIR /app
 
 RUN groupadd --system --gid 10001 app \
   && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app
+
+# 업로드 저장 폴더(UPLOAD_DIR 기본값 uploads). /app 은 root 소유라 app 사용자가 직접 만들 수 없고,
+# 이미지에 app 소유로 만들어 둬야 빈 named volume 을 붙였을 때 Docker 가 소유권까지 복사한다.
+RUN install -d -o app -g app /app/uploads
 
 COPY --chown=app:app --from=build /workspace/build/libs/*.jar app.jar
 
 USER app
 
 EXPOSE 8080
+# jre-jammy has no curl/wget; use bash /dev/tcp to hit Spring Actuator /actuator/health and
+# require an HTTP 200 in the response line. Falls back to failure on any connection error.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && head -n1 <&3 | grep -q "200"'
 ENTRYPOINT ["java", "-jar", "app.jar"]

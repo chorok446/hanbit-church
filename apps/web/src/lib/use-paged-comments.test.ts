@@ -45,7 +45,7 @@ function makeArgs(overrides: Partial<UsePagedCommentsArgs<C>> = {}): UsePagedCom
     targetCommentId: null,
     fetchPage: vi.fn(async () => pageResponse([{ id: "c1", text: "첫 댓글" }])),
     fetchTargetLocation: vi.fn(async () => ({ page: 0 })),
-    createComment: vi.fn(async () => ({})),
+    createComment: vi.fn(async () => ({ id: "created", text: "새 댓글" })),
     updateComment: vi.fn(async (id: string, text: string) => ({ id, text })),
     removeComment: vi.fn(async () => {}),
     onPageChange: vi.fn(),
@@ -121,7 +121,7 @@ describe("usePagedComments", () => {
 
       await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/login"));
       expect(onRequireLogin).toHaveBeenCalled();
-      expect(localStorage.getItem("dasida.session")).toBeNull();
+      expect(localStorage.getItem("hanbit.session")).toBeNull();
     });
   });
 
@@ -217,7 +217,7 @@ describe("usePagedComments", () => {
       await act(() => result.current.submit());
 
       expect(pushMock).toHaveBeenCalledWith("/login");
-      expect(localStorage.getItem("dasida.session")).toBeNull();
+      expect(localStorage.getItem("hanbit.session")).toBeNull();
     });
   });
 

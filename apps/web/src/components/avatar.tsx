@@ -33,7 +33,7 @@ function DefaultAvatar({ name, size }: { name: string; size: number }) {
     >
       <span
         className="select-none"
-        style={{ fontFamily: "var(--font-display)", fontWeight: 600, fontSize: Math.round(size * 0.44), color: "#f6f3ea", lineHeight: 1 }}
+        style={{ fontFamily: "var(--font-display)", fontWeight: 600, fontSize: Math.round(size * 0.44), color: "var(--on-banner)", lineHeight: 1 }}
       >
         {initial}
       </span>
@@ -60,6 +60,7 @@ export function Avatar({ name, verified, size = 32, src }: AvatarProps) {
         <img
           src={currentSrc}
           alt={`${name} 프로필 이미지`}
+          referrerPolicy="no-referrer"
           onError={() => (useThumb ? setThumbFailed(true) : setFailed(true))}
           className="h-full w-full rounded-full object-cover"
           draggable={false}

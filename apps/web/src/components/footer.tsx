@@ -8,7 +8,9 @@ const QUICK_LINKS = [
   { href: "/sermons", label: "설교" },
   { href: "/news", label: "소식" },
   { href: "/feed", label: "교제" },
-  { href: "/campaigns", label: "행사·사역" },
+  { href: "/prayer", label: "기도벽" },
+  { href: "/events", label: "행사·사역" },
+  { href: "/giving", label: "헌금 안내" },
 ];
 
 /* 브랜드 아이콘 — 설치된 lucide-react 버전에는 브랜드 아이콘이 없어 인라인 SVG 로 그린다(선 스타일은 lucide 규격). */
@@ -59,7 +61,7 @@ const CHANNELS = [
 
 function ColumnTitle({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[11px] font-medium tracking-[0.25em] uppercase" style={{ color: "var(--accent)" }}>
+    <p className="text-[12px] font-medium" style={{ color: "var(--accent)" }}>
       {children}
     </p>
   );
@@ -80,9 +82,19 @@ export function Footer() {
           <p className="mt-3 text-[13px] leading-6">
             {CHURCH.address}
             <br />
-            {CHURCH.phone}
-            <br />
-            {CHURCH.email}
+            {CHURCH.phoneTel ? (
+              <a href={`tel:${CHURCH.phoneTel}`} className="underline-offset-4 hover:underline">
+                {CHURCH.phone}
+              </a>
+            ) : (
+              CHURCH.phone
+            )}
+            {CHURCH.email ? (
+              <>
+                <br />
+                {CHURCH.email}
+              </>
+            ) : null}
           </p>
         </div>
 
@@ -135,9 +147,15 @@ export function Footer() {
           </div>
         )}
       </div>
-      <p className="mx-auto mt-10 max-w-7xl border-t border-white/10 pt-6 text-[11px] tracking-[0.25em] uppercase opacity-60">
-        © 2026 {CHURCH.nameEn}
-      </p>
+      {/* lg:pr-24 — 우하단 고정 위젯(테마 토글·위로가기)이 개인정보처리방침 링크를 덮지 않도록 확보하는 여백. */}
+      <div className="mx-auto mt-10 flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 lg:pr-24">
+        <p className="text-[11px] uppercase opacity-80">© 2026 {CHURCH.nameEn}</p>
+        <p className="flex gap-4 text-[12px]">
+          <Link href="/privacy" className="font-medium opacity-85 transition-opacity hover:opacity-100">
+            개인정보처리방침
+          </Link>
+        </p>
+      </div>
     </footer>
   );
 }

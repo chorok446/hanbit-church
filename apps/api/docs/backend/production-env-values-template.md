@@ -45,6 +45,7 @@
 | `DB_PASSWORD` | 서버 전용 | **yes** | **yes** | 강한 랜덤 비밀번호. Git·Slack·이슈에 붙여넣기 금지 | DBA |
 | `MYSQL_ROOT_PASSWORD` | 서버 전용 | no | **yes** (single VM compose 시) | MySQL root 비밀번호. `DB_PASSWORD` 와 분리 권장. **값 문서화 금지** | DBA |
 | `APP_CORS_ALLOWED_ORIGINS` | 서버 전용 | no | **yes** | 운영 Web origin만(comma-separated). 예: `https://example.com` ([Nginx 배포안](./nginx-reverse-proxy-deployment.md)). `*`·`localhost`·`127.0.0.1` 금지 ([README CORS](../../../../README.md#cors-설정)) | Web 도메인 = CORS origin 일치 |
+| `APP_PUBLIC_URL` | 서버 전용 | no | **yes** | 업로드 파일 URL 의 앞부분. `NEXT_PUBLIC_API_URL` 과 같은 값, trailing slash 없이. `localhost` 금지. 업로드 시점에 DB 에 저장되므로 첫 업로드 전에 확정 | API 도메인 확정 |
 
 `SPRING_PROFILES_ACTIVE=prod` 는 고정값 — 별도 secret 아님([`.env.prod.example`](../../../../deploy/.env.prod.example)).
 

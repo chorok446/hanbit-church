@@ -1,8 +1,8 @@
-# Dasida API
+# 한빛교회 API
 
-다시,다(Dasida) 백엔드 API 서버 (Kotlin + Spring Boot 4.1).
+한빛교회 홈페이지 백엔드 API 서버 (Kotlin + Spring Boot 4.1). 다시,다(Dasida) 플랫폼에서 포크했다.
 
-![Kotlin](https://img.shields.io/badge/Kotlin-2.3.21-7F52FF?logo=kotlin&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4.10-7F52FF?logo=kotlin&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F?logo=springboot&logoColor=white)
 ![JDK](https://img.shields.io/badge/JDK-21-437291?logo=openjdk&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
@@ -35,6 +35,35 @@ JWT secret(`JWT_SECRET`), DB 접속 정보, CORS origin 등 민감 설정은 운
 
 관련 회귀 테스트: `OpenApiProdProfileTest`, `CorsPropertiesTest`, `CorsProdProfileTest`, `CorsConfigProdGuardTest`, `ActuatorProdProfileTest`, `ActuatorSecurityTest`, `JwtServiceTest`.
 
+## 환경 변수 레퍼런스
+
+`application.properties` 가 읽는 env 전체 목록. 미설정 시 로컬 개발용 기본값이 쓰인다.
+
+| 변수 | 용도 | 기본값(로컬) |
+|---|---|---|
+| `JWT_SECRET` | JWT 서명 키(≥32바이트). prod 는 dev 기본값 거부 | dev-insecure 값 |
+| `JWT_TTL_MS` / `JWT_REFRESH_TTL_MS` | access/refresh 토큰 수명 | 30분 / 14일 |
+| `JWT_COOKIE_SECURE` | 인증 쿠키 Secure 속성(HTTPS 에서 true) | `false` |
+| `DB_URL` / `DB_USER` / `DB_PASSWORD` | MySQL 접속 | `localhost:3307/hanbit` |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | 부트스트랩 관리자 시드(비밀번호 설정 시에만 생성) | 이메일 `admin@hanbit.local` |
+| `SIGNUP_REQUIRE_APPROVAL` | 가입 승인제 on/off | `true` |
+| `FEATURE_DM` | DM REST API 플래그 | `false` |
+| `UPLOAD_DIR` / `APP_PUBLIC_URL` | 업로드 저장 경로 / 업로드 파일 공개 URL 베이스 | `uploads` / `http://localhost:8080` |
+| `MANAGEMENT_ENDPOINTS` | actuator web 노출 목록. `prometheus` 는 기본 비공개 — 스크레이프 환경만 `health,prometheus` 로 opt-in | `health` |
+| `SENTRY_DSN` / `SENTRY_ENVIRONMENT` | 에러 추적(미설정 시 SDK 비활성) | 비활성 / `local` |
+
+프론트엔드(env) 목록은 `apps/web/.env.example` 참고.
+
+### 초기 관리자 생성과 재시작
+
+`ADMIN_PASSWORD`가 비어 있으면 관리자 초기화는 계정 조회·변경 없이 건너뛴다. 처음 만들 때만 미사용 `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`을 환경변수/secret manager로 주입한다. 생성 후에는 `ADMIN_PASSWORD`를 제거한다.
+
+- 같은 이메일의 계정이 없으면 비밀번호를 해시한 새 ADMIN 계정을 만들고 즉시 승인한다.
+- 같은 이메일의 ADMIN이 있으면 아무것도 변경하지 않는다. 비밀번호·승인·정지·탈퇴·2FA 상태를 재시작으로 복구하지 않는다.
+- 같은 이메일의 비관리자가 있으면 시작을 거부한다. 다른 미사용 `ADMIN_EMAIL`로 신규 생성하거나, `ADMIN_PASSWORD`를 해제하고 기존 관리자의 권한 관리 절차로 해결한다. 이메일 일치나 비밀번호 설정만으로 기존 일반 계정을 승격하지 않는다.
+
+이 절차는 기존 계정의 비밀번호 초기화나 관리자 권한 복구 기능이 아니다. 회귀 테스트는 `SeedRunnerTest`에서 일반 가입 → 초기화 재실행 → 승인 대기 유지, 역할 충돌, 반복 생성 방지를 검증한다.
+
 ## API 문서 (OpenAPI / Swagger)
 
 API 명세는 `springdoc-openapi` 로 코드에서 자동 생성된다. Controller/DTO 를 그대로 반영하므로 별도 수기 문서와 어긋나지 않는다.
@@ -66,14 +95,13 @@ API 명세는 `springdoc-openapi` 로 코드에서 자동 생성된다. Controll
 
 ### 로그아웃과 토큰 무효화(denylist)
 
-stateless JWT 라 **refresh token 은 없고** access token 하나만 사용한다. 로그아웃은 서버가 해당 access token 을 만료 전까지 denylist 에 올려 재사용을 차단한다.
+토큰은 access(`hanbit_token`) + refresh(`hanbit_refresh`, `Path=/api/auth`) 두 개의 **httpOnly 쿠키**로 전달된다(`Authorization: Bearer` 도 허용). refresh 는 `typ=refresh` claim 으로 access 와 구분하며, `POST /api/auth/refresh` 호출 시 **rotation**(새 access + 새 refresh 발급) 된다. 로그아웃은 서버가 해당 access token 을 만료 전까지 denylist 에 올려 재사용을 차단한다.
 
-- **`POST /api/auth/logout`** (bearerAuth): 현재 `Authorization: Bearer <access token>` 을 denylist 에 등록한다.
+- **`POST /api/auth/logout`** (bearerAuth): 현재 access token 을 denylist 에 등록하고 두 쿠키를 만료시킨다.
   - 성공: `200 { "loggedOut": true }`
   - 토큰 없음 / 깨진 토큰 / 이미 로그아웃(denylisted)된 토큰: `401`
   - 로그아웃 후 **같은 access token** 으로 인증 API 호출 시 `401`
-- **refresh token 은 없다.** 토큰 재발급은 재로그인으로 한다(`updateProfile`/`changePassword`/`changeEmail` 은 응답에 새 토큰을 함께 반환).
-- 프론트엔드는 `localStorage` 토큰 삭제와 함께 이 `logout` API 를 호출할 수 있다(프론트 코드는 이 문서 범위 밖).
+- 프론트엔드는 JWT 를 직접 저장하지 않는다 — `localStorage` 에는 세션 마커만 두고, 401 시 `/api/auth/refresh` 로 재발급을 시도한다(`apps/web/src/lib/auth.ts`).
 
 **denylist 동작(요약)**:
 
@@ -108,11 +136,15 @@ APP_CORS_ALLOWED_ORIGINS=https://app.example.com,https://www.example.com
 
 | Endpoint | limit / window | Redis key prefix (`{clientIp}` = 클라이언트 IP) |
 |----------|----------------|------------------------------------------------|
-| `POST /api/auth/login` | 20 / 60초 | `rate-limit:auth:login:ip:{clientIp}` |
+| `POST /api/auth/login` | IP 20 / 60초 | `rate-limit:auth:login:ip:{clientIp}` |
+| `POST /api/auth/login` (계정당) | 계정(email) 10 / 60초 — 분산 IP 표적 추측 방지 | `rate-limit:auth:login:account:{email}` |
+| `POST /api/auth/2fa/verify` | 로그인 IP 버킷 공유 (2FA 코드 무차별 대입 방지) | `rate-limit:auth:login:ip:{clientIp}` |
 | `POST /api/auth/signup` | 10 / 60초 | `rate-limit:auth:signup:ip:{clientIp}` |
-| `POST /api/posts/{id}/comments` | 20 / 60초 (게시글·캠페인 댓글 작성 공유 버킷) | `rate-limit:comment:create:ip:{clientIp}` |
-| `POST /api/campaigns/{id}/comments` | 20 / 60초 (게시글·캠페인 댓글 작성 공유 버킷) | `rate-limit:comment:create:ip:{clientIp}` |
-| `POST /api/reports` | 10 / 60초 | `rate-limit:report:create:ip:{clientIp}` |
+| `POST /api/posts`, `POST /api/events` (본문 생성) | 30 / 60초 (공유 버킷) | `rate-limit:content:create:ip:{clientIp}` |
+| `POST /api/posts/{id}/comments`, `POST /api/events/{id}/comments`, `POST /api/{posts\|events}/{id}/proofs` | 20 / 60초 (댓글·참여 후기 공유 버킷) | `rate-limit:comment:create:ip:{clientIp}` |
+| `POST /api/reports`, `POST /api/new-family` (비로그인 공개 POST) | 10 / 60초 (공유 버킷) | `rate-limit:report:create:ip:{clientIp}` |
+| `POST /api/media`, `POST /api/media/document`, `POST /api/praise/files` (업로드) | 10 / 60초 (공유 버킷) | `rate-limit:media:upload:ip:{clientIp}` |
+| 좋아요·북마크·참여·차단 토글(`POST /api/{posts\|events}/{id}/{like\|bookmark\|join}`, `POST /api/users/{id}/block`) | 60 / 60초 (공유 버킷) | `rate-limit:interaction:toggle:ip:{clientIp}` |
 
 - **기준**: 클라이언트 IP. `X-Forwarded-For` 가 있으면 첫 hop 을 사용하고, 없으면 `remoteAddr` 를 사용한다.
 - **알고리즘**: fixed-window. window 는 `app.rate-limit.*.window-seconds`(기본 60초)로 설정한다.
@@ -138,8 +170,6 @@ compose local 스택(`docker compose -f compose.local.yml up`)은 MySQL·API·We
 
 Redis 연결 smoke test(선택): compose 기동 후 `REDIS_SMOKE=true ./gradlew test --tests RedisCompatibleStoreConnectionTest`
 
-DM WS Redis fan-out smoke(선택): `REDIS_SMOKE=true ./gradlew test --tests DmWsFanoutRedisTest`
-
 #### 설정 property
 
 `app.rate-limit.*` (`RateLimitProperties`)로 제어한다. 환경변수 바인딩은 Spring Boot relaxed binding(`APP_RATE_LIMIT_*`)을 따른다.
@@ -148,14 +178,22 @@ DM WS Redis fan-out smoke(선택): `REDIS_SMOKE=true ./gradlew test --tests DmWs
 |----------|--------|------|
 | `app.rate-limit.enabled` | `true` | `false` 이면 rate limit 을 적용하지 않는다 |
 | `app.rate-limit.store` | `memory` | `memory` 또는 `redis` |
-| `app.rate-limit.auth.login.limit` | `20` | 로그인 limit |
-| `app.rate-limit.auth.login.window-seconds` | `60` | 로그인 window(초) |
+| `app.rate-limit.auth.login.limit` | `20` | 로그인 IP limit |
+| `app.rate-limit.auth.login.window-seconds` | `60` | 로그인 IP window(초) |
+| `app.rate-limit.auth.login-per-account.limit` | `10` | 로그인 계정(email)당 limit |
+| `app.rate-limit.auth.login-per-account.window-seconds` | `60` | 로그인 계정당 window(초) |
 | `app.rate-limit.auth.signup.limit` | `10` | 회원가입 limit |
 | `app.rate-limit.auth.signup.window-seconds` | `60` | 회원가입 window(초) |
-| `app.rate-limit.content.comment.limit` | `20` | 댓글 작성 limit |
+| `app.rate-limit.content.create.limit` | `30` | 게시글·행사 본문 생성 limit |
+| `app.rate-limit.content.create.window-seconds` | `60` | 본문 생성 window(초) |
+| `app.rate-limit.content.comment.limit` | `20` | 댓글·참여 후기 작성 limit |
 | `app.rate-limit.content.comment.window-seconds` | `60` | 댓글 작성 window(초) |
-| `app.rate-limit.content.report.limit` | `10` | 신고 생성 limit |
+| `app.rate-limit.content.report.limit` | `10` | 신고·새가족 등록 limit |
 | `app.rate-limit.content.report.window-seconds` | `60` | 신고 생성 window(초) |
+| `app.rate-limit.content.media.limit` | `10` | 업로드(이미지·문서·찬양팀 자료) limit |
+| `app.rate-limit.content.media.window-seconds` | `60` | 업로드 window(초) |
+| `app.rate-limit.content.interaction.limit` | `60` | 좋아요·북마크·참여·차단 토글 limit |
+| `app.rate-limit.content.interaction.window-seconds` | `60` | 상호작용 토글 window(초) |
 
 관련 회귀 테스트: `AuthRateLimitTest`, `ContentWriteRateLimitTest`, `RateLimitServiceTest`.
 

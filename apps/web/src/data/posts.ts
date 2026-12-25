@@ -1,6 +1,7 @@
 import { richTextPlainLength } from "@/lib/rich-text-length";
 import { mergeRichBodyForEditor, splitRichBodyHtml } from "@/lib/rich-body-html";
-import { apiGet, apiPut } from "@/lib/api";
+import { isAllowedImageUrl } from "@/lib/image-url";
+import { apiGet, apiPost, apiPatch, apiPut, apiDelete } from "@/lib/api";
 import type { CommentPageLocationResponse } from "@/data/comments";
 
 /** 백엔드 PostValidators 와 동일한 제한. */
@@ -13,14 +14,14 @@ export type PostComposeValues = {
   text: string;
   images: string[];
   tags: string[];
-  campaign: string;
+  event: string;
 };
 
 export type PostComposePayload = {
   text: string;
   images: string[];
   tags: string[];
-  campaignId: string | null;
+  eventId: string | null;
 };
 
 /** 서버 PostCategory 와 동일한 값. */
@@ -63,16 +64,17 @@ export function postCategoryLabel(category: string): string {
   return POST_CATEGORIES.find((item) => item.value === category)?.label ?? "나눔";
 }
 
-/** 교회 특화 카테고리 배지(이모지 + 라벨). 카드·게시판 리스트의 카테고리 pill 에서 공용. */
-const POST_CATEGORY_BADGES: Record<PostCategory, { emoji: string; label: string }> = {
-  NOTICE: { emoji: "📢", label: "공지" },
-  BULLETIN: { emoji: "📅", label: "주보" },
-  SERMON: { emoji: "📖", label: "설교" },
-  PRAYER: { emoji: "🙏", label: "기도요청" },
-  SHARING: { emoji: "🌱", label: "나눔" },
+/** 교회 특화 카테고리 배지 라벨. 카드·게시판 리스트의 카테고리 pill 에서 공용.
+ *  DESIGN.md: 이모지를 아이콘·배지 대용으로 쓰지 않는다 — 라벨 전용. */
+const POST_CATEGORY_BADGES: Record<PostCategory, { label: string }> = {
+  NOTICE: { label: "공지" },
+  BULLETIN: { label: "주보" },
+  SERMON: { label: "설교" },
+  PRAYER: { label: "기도요청" },
+  SHARING: { label: "나눔" },
 };
 
-export function postCategoryBadge(category: string): { emoji: string; label: string } {
+export function postCategoryBadge(category: string): { label: string } {
   return POST_CATEGORY_BADGES[category as PostCategory] ?? POST_CATEGORY_BADGES.SHARING;
 }
 
@@ -83,8 +85,7 @@ export type PostComposeValidationResult =
   | { ok: false; message: string; field?: PostComposeField };
 
 export function isValidPostImageUrl(url: string): boolean {
-  const trimmed = url.trim();
-  return trimmed.startsWith("http://") || trimmed.startsWith("https://");
+  return isAllowedImageUrl(url);
 }
 
 export function normalizePostTags(tags: string[]): string[] {
@@ -143,7 +144,7 @@ export function validatePostCompose(values: PostComposeValues): PostComposeValid
   if (images.some((url) => !isValidPostImageUrl(url))) {
     return {
       ok: false,
-      message: "이미지 URL은 http:// 또는 https:// 로 시작해야 합니다.",
+      message: "이미지 URL은 https:// 로 시작해야 합니다.",
       field: "images",
     };
   }
@@ -154,7 +155,7 @@ export function validatePostCompose(values: PostComposeValues): PostComposeValid
       text: html,
       images,
       tags,
-      campaignId: values.campaign.trim() || null,
+      eventId: values.event.trim() || null,
     },
   };
 }
@@ -164,11 +165,11 @@ export function postToComposeValues(post: Post): PostComposeValues {
     text: mergeRichBodyForEditor(post.text, post.images),
     images: [],
     tags: post.tags,
-    campaign: post.campaignId ?? "",
+    event: post.eventId ?? "",
   };
 }
 
-export type PostSearchSort = "latest" | "popular" | "discussed";
+export type PostSearchSort = "latest" | "popular" | "discussed" | "relevance";
 
 export type Post = {
   id: string;
@@ -180,9 +181,7 @@ export type Post = {
   images: string[];
   likes: number;
   comments: number;
-  campaignId?: string;
-  // TODO(백엔드: posts.visibility/anonymous 필드·접근 제어 도입 시 활성화) — 도입되면
-  // 리스트/갤러리/상세에 공개 범위·익명 배지를 노출한다. 지금은 스키마가 없어 표시하지 않는다.
+  eventId?: string;
   category: PostCategory;
   /** 공지·주보 첨부파일(PDF 등). 이전 응답 캐시 호환을 위해 optional. */
   attachments?: PostAttachment[];
@@ -193,7 +192,55 @@ export type Post = {
   ownedByMe: boolean;
   /** 관리자 숨김 여부. 작성자 본인 경로(mine/상세)에서만 true 로 내려온다. */
   hidden?: boolean;
+  /** 작성 시각(ISO). 시드 게시글·이전 응답 캐시는 null/undefined. */
+  createdAt?: string | null;
+  /** 익명 기도제목 여부. true 면 author/authorId 가 서버에서 마스킹된 값이다. */
+  anonymous?: boolean;
+  /** 공개 범위. MEMBERS = 로그인 교인만 열람(기도 전용). 이전 응답 호환을 위해 optional. */
+  visibility?: "PUBLIC" | "MEMBERS";
+  /** 공지·주보 상단 고정 여부(서버 pinnedAt 기준). */
+  pinned?: boolean;
+  /** 예약 게시 시각(ISO) — 예약 글 작성자·관리자 확인용. */
+  publishAt?: string | null;
+  /** 본문 수정 여부 — 상세에서 '수정됨' 표시(댓글과 동일 의미). */
+  edited?: boolean;
+  /** '함께 기도했어요' 반응 수(기도벽 전용, 익명 집계). 이전 응답 호환을 위해 optional. */
+  prayedCount?: number;
+  /** 현재 사용자가 '함께 기도했어요'를 눌렀는지. */
+  prayedByMe?: boolean;
+  /** '응답받았어요' 마킹 여부(작성자·스태프가 표시). */
+  answered?: boolean;
 };
+
+/** '함께 기도했어요' 토글 — 기도(PRAYER) 글 전용(서버에서 검증). */
+export function prayPost(postId: string): Promise<Post> {
+  return apiPost<Post>(`/api/posts/${encodeURIComponent(postId)}/pray`, {});
+}
+export function unprayPost(postId: string): Promise<Post> {
+  return apiDelete<Post>(`/api/posts/${encodeURIComponent(postId)}/pray`);
+}
+
+/** '응답받았어요' 마킹 토글 — 기도(PRAYER) 글 전용, 작성자·스태프만(서버에서 검증). */
+export function markPostAnswered(postId: string, answered: boolean): Promise<Post> {
+  return answered
+    ? apiPost<Post>(`/api/posts/${encodeURIComponent(postId)}/answered`, {})
+    : apiDelete<Post>(`/api/posts/${encodeURIComponent(postId)}/answered`);
+}
+
+/**
+ * 게시글 시각 표기. createdAt 이 있으면 KST 절대 시각("2026.7.10 15:30"), 없으면(시드)
+ * 저장된 time 라벨을 그대로 쓴다. SSR 상세와 클라이언트 hydration 이 같은 문자열을 내도록
+ * Date.now()·로케일 API 없이 고정 +09:00 오프셋(KST 는 DST 없음)으로 계산한다.
+ */
+export function postTimeLabel(post: Pick<Post, "createdAt" | "time">): string {
+  if (!post.createdAt) return post.time;
+  const epoch = new Date(post.createdAt).getTime();
+  if (Number.isNaN(epoch)) return post.time;
+  const kst = new Date(epoch + 9 * 3_600_000);
+  const hh = String(kst.getUTCHours()).padStart(2, "0");
+  const mm = String(kst.getUTCMinutes()).padStart(2, "0");
+  return `${kst.getUTCFullYear()}.${kst.getUTCMonth() + 1}.${kst.getUTCDate()} ${hh}:${mm}`;
+}
 
 export type PostSearchResponse = {
   content: Post[];
@@ -211,6 +258,13 @@ export type PostPageResponse = {
   totalElements: number;
   totalPages: number;
 };
+
+// 목록 페이지 크기 — 서버 컴포넌트(ISR 선주입)와 클라이언트 목록이 같은 값을 써야 한다.
+// "use client" 모듈에서 export 하면 서버에서 클라이언트 참조 프록시가 되므로 여기(서버 안전)서 정의한다.
+export const SERMON_PAGE_SIZE = 10;
+export const NEWS_PAGE_SIZE = 10;
+export const BULLETIN_PAGE_SIZE = 12;
+export const HOME_NEWS_PREVIEW_SIZE = 3;
 
 const MY_POSTS_PAGE_SIZE = 10;
 
@@ -281,4 +335,19 @@ export function updatePostComment(
     `/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
     body,
   );
+}
+
+/** 공지·주보 상단 고정 토글 — 스태프 전용(서버에서 검증). */
+export function setPostPinned(postId: string, pinned: boolean): Promise<Post> {
+  return apiPatch<Post>(`/api/posts/${postId}/pin`, { pinned });
+}
+
+/** 예약 게시 재예약 — 예약 대기 글의 게시 시각을 새 미래 시각(ISO-8601)으로 변경. 작성자·스태프. */
+export function reschedulePost(postId: string, publishAt: string): Promise<Post> {
+  return apiPatch<Post>(`/api/posts/${postId}/schedule`, { publishAt });
+}
+
+/** 예약 게시 취소 — 예약을 철회하고 '발행 안 함(숨김)' 상태로 되돌린다(삭제 아님). 작성자·스태프. */
+export function cancelPostSchedule(postId: string): Promise<Post> {
+  return apiDelete<Post>(`/api/posts/${postId}/schedule`);
 }

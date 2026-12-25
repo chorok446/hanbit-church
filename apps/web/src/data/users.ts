@@ -1,4 +1,5 @@
 import { apiDeleteVoid, apiGet, apiPostVoid, apiPut } from "@/lib/api";
+import { isAllowedImageUrl } from "@/lib/image-url";
 import type { PostPageResponse } from "@/data/posts";
 
 export type UserProfile = {
@@ -7,13 +8,19 @@ export type UserProfile = {
   name: string;
   verified: boolean;
   profileImageUrl?: string | null;
-  notifyCampaignUpdates?: boolean;
+  notifyEventUpdates?: boolean;
+  notifyComments?: boolean;
+  notifyLikes?: boolean;
+  /** 임시 비밀번호 사용 중 — 비밀번호 변경 안내가 필요하다. */
+  passwordChangeRequired?: boolean;
   /** 백엔드 UserRole 과 1:1 — 스태프 역할 정의는 app/admin/permissions.ts 참조. */
   role?: "USER" | "ADMIN" | "OPERATOR" | "MINISTRY" | "NEW_FAMILY" | "CONTENT";
   /** 찬양팀 역할 — null·미지정이면 찬양팀 소속이 아니다. 라벨은 data/praise-team.ts 참조. */
   praiseRole?: "LEADER" | "MEMBER" | "GUEST" | null;
   /** 찬양팀 파트(백엔드 PraisePart 문자열 — LEADER/VOCAL/KEYBOARD/…). */
   praiseParts?: string[];
+  /** 2단계 인증(TOTP) 활성 여부. */
+  twoFactorEnabled?: boolean;
 };
 
 export type PublicUser = {
@@ -58,7 +65,9 @@ export function fetchUserPostsPage(userId: number, page: number, size = 10): Pro
 export type UpdateProfileRequest = {
   name: string;
   profileImageUrl: string | null;
-  notifyCampaignUpdates?: boolean;
+  notifyEventUpdates?: boolean;
+  notifyComments?: boolean;
+  notifyLikes?: boolean;
 };
 
 export type UpdateProfileResponse = {
@@ -70,8 +79,7 @@ export const MAX_NAME_LENGTH = 30;
 export const MAX_PROFILE_IMAGE_URL_LENGTH = 500;
 
 export function isValidProfileImageUrl(url: string): boolean {
-  const trimmed = url.trim();
-  return trimmed.startsWith("http://") || trimmed.startsWith("https://");
+  return isAllowedImageUrl(url);
 }
 
 export function validateProfileUpdate(input: { name: string; profileImageUrl: string }):
@@ -87,7 +95,7 @@ export function validateProfileUpdate(input: { name: string; profileImageUrl: st
     return { ok: false, message: `프로필 이미지 URL은 ${MAX_PROFILE_IMAGE_URL_LENGTH}자 이하여야 합니다.` };
   }
   if (imageUrl && !isValidProfileImageUrl(imageUrl)) {
-    return { ok: false, message: "프로필 이미지 URL은 http:// 또는 https:// 로 시작해야 합니다." };
+    return { ok: false, message: "프로필 이미지 URL은 https:// 로 시작해야 합니다." };
   }
   return { ok: true, name, profileImageUrl: imageUrl || null };
 }

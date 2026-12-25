@@ -6,11 +6,17 @@ describe("uploadThumbUrl", () => {
     expect(uploadThumbUrl("http://localhost:8080/uploads/abc-123.jpg")).toBe(
       "http://localhost:8080/uploads/abc-123.thumb.jpg",
     );
-    expect(uploadThumbUrl("https://api.dasida.com/uploads/a.png")).toBe(
-      "https://api.dasida.com/uploads/a.thumb.jpg",
+    expect(uploadThumbUrl("https://api.hanbit.com/uploads/a.png")).toBe(
+      "https://api.hanbit.com/uploads/a.thumb.jpg",
     );
-    expect(uploadThumbUrl("https://api.dasida.com/uploads/a.webp")).toBe(
-      "https://api.dasida.com/uploads/a.thumb.jpg",
+    expect(uploadThumbUrl("https://api.hanbit.com/uploads/a.webp")).toBe(
+      "https://api.hanbit.com/uploads/a.thumb.jpg",
+    );
+  });
+
+  it("교인 전용 인증 서빙 URL도 .thumb.jpg 로 바꾼다", () => {
+    expect(uploadThumbUrl("http://localhost:8080/api/media/members/abc-123.png")).toBe(
+      "http://localhost:8080/api/media/members/abc-123.thumb.jpg",
     );
   });
 

@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
 import { toast } from "sonner";
 import { Bell, CheckCheck, Trash2, Loader2 } from "lucide-react";
 import { useAuthSession } from "@/lib/use-auth-session";
+import { FilterPillGroup } from "@/components/filter-pill-group";
 import { Pagination } from "@/components/ui/pagination";
 import { StatePanel } from "@/components/ui/state-panel";
 import { StaggerItem } from "@/components/scroll-reveal";
-import { RecommendedCampaigns } from "@/components/recommended-campaigns";
+import { RecommendedEvents } from "@/components/recommended-events";
 import { PageShell } from "@/components/page-shell";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ApiError } from "@/lib/api";
@@ -29,18 +29,18 @@ import { NotificationRow } from "./notification-row";
 
 const PAGE_SIZE = 20;
 
-type NotificationFilterId = "all" | "social" | "campaign" | "praise";
+type NotificationFilterId = "all" | "social" | "event" | "praise";
 
 const FILTER_GROUP_TYPES: Partial<Record<NotificationFilterId, string[]>> = {
-  social: ["POST_LIKED", "POST_COMMENT_CREATED", "CAMPAIGN_COMMENT_CREATED", "COMMENT_REPLY_CREATED", "COMMENT_MENTIONED"],
-  campaign: ["CAMPAIGN_JOINED", "CAMPAIGN_PARTICIPATION_REMOVED", "CAMPAIGN_STATUS_CHANGED", "CAMPAIGN_PROOF_CREATED"],
+  social: ["POST_LIKED", "POST_COMMENT_CREATED", "EVENT_COMMENT_CREATED", "COMMENT_REPLY_CREATED", "COMMENT_MENTIONED"],
+  event: ["EVENT_JOINED", "EVENT_PARTICIPATION_REMOVED", "EVENT_STATUS_CHANGED", "EVENT_DETAILS_UPDATED", "EVENT_CAPACITY_INCREASED", "EVENT_PROOF_CREATED"],
   praise: ["PRAISE_ASSIGNED", "PRAISE_UNASSIGNED", "PRAISE_ATTENDANCE_REMINDER", "PRAISE_SCHEDULE_CHANGED"],
 };
 
 const filters: { id: NotificationFilterId; label: string }[] = [
   { id: "all", label: "전체" },
   { id: "social", label: "좋아요·댓글" },
-  { id: "campaign", label: "행사" },
+  { id: "event", label: "행사" },
   { id: "praise", label: "찬양팀" },
 ];
 
@@ -254,34 +254,17 @@ export default function NotificationsClient() {
 
         <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
-            <div
-              className="flex gap-1 p-1 rounded-full"
-              style={{ background: "rgba(var(--ink-rgb), 0.06)" }}
-            >
-              {filters.map((f) => {
-                const active = filter === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => changeFilter(f.id)}
-                    aria-pressed={active}
-                    className="relative px-4 py-2 text-[13px] rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                    style={{ color: active ? "var(--surface-dark)" : "var(--foreground-muted)" }}
-                  >
-                    {active && (
-                      <motion.div layoutId="notif-filter-pill" className="absolute inset-0 rounded-full" style={{ background: "var(--accent)" }} />
-                    )}
-                    <span className="relative">{f.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <FilterPillGroup
+              items={filters.map((f) => ({ key: f.id, label: f.label }))}
+              value={filter}
+              onChange={(key) => changeFilter(key as NotificationFilterId)}
+              label="알림 필터"
+            />
             <button
               type="button"
               onClick={toggleUnreadOnly}
               aria-pressed={unreadOnly}
-              className="px-3.5 py-2 text-[13px] rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="hit-area px-3.5 py-2 text-[13px] rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               style={{
                 background: unreadOnly ? "var(--accent)" : "rgba(var(--ink-rgb), 0.06)",
                 color: unreadOnly ? "var(--surface-dark)" : "var(--foreground-muted)",
@@ -342,13 +325,13 @@ export default function NotificationsClient() {
               <p className="font-medium">
                 {unreadOnly ? "안 읽은 알림이 없습니다." : "알림이 없습니다."}
               </p>
-              <p className="text-[12px] opacity-60">
+              <p className="text-[12px] opacity-75">
                 {unreadOnly
                   ? "새 알림이 오면 이 목록에 표시됩니다."
                   : "관심 있는 행사에 참여하면 소식을 알림으로 받을 수 있어요."}
               </p>
             </StatePanel>
-            {filter === "all" && !unreadOnly ? <RecommendedCampaigns heading="참여해볼 만한 행사" /> : null}
+            {filter === "all" && !unreadOnly ? <RecommendedEvents heading="참여해볼 만한 행사" /> : null}
           </div>
         ) : (
           <div className="space-y-2">

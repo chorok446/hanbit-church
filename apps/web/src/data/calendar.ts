@@ -1,21 +1,22 @@
 // 교회 일정 캘린더 데이터 계층.
-// 소스는 두 곳: 예배 시간표(church.ts WORSHIP_SERVICES 반복 일정)와 행사·사역(백엔드 Campaign).
-// D-day·상태 라벨은 campaignLifecycle() 단일 기준을 재사용한다(카드·상세·캘린더 동일 기준).
-import { campaignLifecycle, isIsoDate, type Campaign } from "@/data/campaigns";
+// 소스는 두 곳: 예배 시간표(church.ts WORSHIP_SERVICES 반복 일정)와 행사·사역(백엔드 Event).
+// D-day·상태 라벨은 eventLifecycle() 단일 기준을 재사용한다(카드·상세·캘린더 동일 기준).
+import { apiGet } from "@/lib/api";
+import { eventLifecycle, isIsoDate, type Event } from "@/data/events";
 import { WORSHIP_SERVICES, type WorshipService } from "@/data/church";
 
 export type CalendarEventType =
   | "worship" // 예배
   | "event" // 행사·사역
-  | "new-family" // 새가족 (데이터 소스 미도입 — 수동 일정용 예약)
-  | "service" // 봉사 (데이터 소스 미도입 — 수동 일정용 예약)
+  | "new-family" // 새가족 (자동 생성 소스 없음 — 관리자 수동 일정에서만 등록)
+  | "service" // 봉사 (자동 생성 소스 없음 — 관리자 수동 일정에서만 등록)
   | "prayer" // 기도회 (새벽 기도회 등 매일 반복)
   | "praise" // 찬양팀 일정 (백엔드 praise_schedules — visibility 로 노출 범위 제어)
   | "deadline" // 행사 신청 마감
   | "holiday" // 대한민국 공휴일 (정적 테이블 — 클릭 불가)
   | "etc";
 
-export type CalendarEventSource = "worship" | "campaign" | "manual" | "holiday";
+export type CalendarEventSource = "worship" | "event" | "manual" | "holiday";
 
 export type CalendarEvent = {
   id: string;
@@ -29,25 +30,60 @@ export type CalendarEvent = {
   startTime?: string;
   location?: string;
   source: CalendarEventSource;
-  /** source 가 campaign 이면 campaign id. */
+  /** source 가 event 이면 event id. */
   sourceId?: string;
-  /** 클릭 시 이동 경로 (행사 → /campaigns/{id}, 예배 → /worship). */
+  /** 클릭 시 이동 경로 (행사 → /events/{id}, 예배 → /worship). */
   href?: string;
   isRecurring?: boolean;
-  /** 상태·D-day 라벨. 행사 계열은 campaignLifecycle().dday 를 그대로 쓴다. */
+  /** 상태·D-day 라벨. 행사 계열은 eventLifecycle().dday 를 그대로 쓴다. */
   status?: string;
 };
 
-// TODO(관리자 일정: 백엔드 모델·CRUD 필요)
-// 관리자가 직접 등록하는 수동 일정(절기 행사·심방·새가족 환영회 등)을 위한 타입.
-// 아직 백엔드 엔티티·API 가 없어 프론트 타입만 예약해 둔다.
-// 도입 시: /api/admin/calendar CRUD + 공개 GET /api/calendar 를 추가하고,
-// fetchManualCalendarEvents() 결과를 collectCalendarEvents() 에 합류시키면 된다.
+// 관리자가 직접 등록하는 수동 일정(절기 행사·심방·새가족 환영회 등).
+// 백엔드 ManualCalendarEvent(/api/calendar 공개 조회, /api/admin/calendar CRUD)와 1:1 대응.
 export type ManualCalendarEvent = Omit<CalendarEvent, "source" | "sourceId" | "isRecurring"> & {
   source: "manual";
   /** 작성 관리자 표시명 (감사 로그용). */
   createdBy?: string;
 };
+
+/** 백엔드 ManualCalendarEventResponse. */
+export type ManualCalendarEventResponse = {
+  id: string;
+  title: string;
+  type: string;
+  startDate: string;
+  endDate: string | null;
+  startTime: string | null;
+  location: string | null;
+  createdBy: string;
+  createdAt: string;
+};
+
+/** 수동 일정에서 고를 수 있는 타입 — 백엔드 MANUAL_CALENDAR_TYPES 와 동일하게 유지. */
+export const MANUAL_CALENDAR_TYPES = ["worship", "event", "new-family", "service", "prayer", "etc"] as const;
+
+export function mapManualToCalendarEvent(item: ManualCalendarEventResponse): CalendarEvent {
+  return {
+    id: `manual-${item.id}`,
+    title: item.title,
+    type: (MANUAL_CALENDAR_TYPES as readonly string[]).includes(item.type)
+      ? (item.type as CalendarEventType)
+      : "etc",
+    startDate: item.startDate,
+    endDate: item.endDate ?? undefined,
+    startTime: item.startTime ?? undefined,
+    location: item.location ?? undefined,
+    source: "manual",
+    sourceId: item.id,
+  };
+}
+
+/** 공개 수동 일정 전체 조회(소량 전제). 실패는 호출부에서 빈 배열 fallback 할 것. */
+export async function fetchManualCalendarEvents(): Promise<CalendarEvent[]> {
+  const items = await apiGet<ManualCalendarEventResponse[]>("/api/calendar");
+  return items.map(mapManualToCalendarEvent);
+}
 
 // ─── 날짜 유틸 (교회 일정은 브라우저 로컬 기준 — 외부 라이브러리 없이 Date 계산) ───
 
@@ -148,7 +184,7 @@ export function mapWorshipToCalendarEvents(year: number, monthIndex: number): Ca
 
 // ─── 대한민국 공휴일 (연도별 정적 테이블) ───
 // TODO(공휴일: 이후 연도 추가 또는 API 연동)
-// 음력 기반(설날·석가탄신일·추석)은 연도별 확정 날짜를 하드코딩한다. 2028년 이후는 아래 표에
+// 음력 기반(설날·석가탄신일·추석)은 연도별 확정 날짜를 하드코딩한다. 2031년 이후는 아래 표에
 // 연도를 추가하거나 공공데이터포털 특일 정보 API 연동으로 대체한다. 임시공휴일은 포함하지 않는다.
 
 type HolidayDef = { date: string; name: string };
@@ -215,6 +251,62 @@ const KOREAN_HOLIDAYS: Record<number, HolidayDef[]> = {
     { date: "2027-10-11", name: "대체공휴일(한글날)" },
     { date: "2027-12-25", name: "성탄절" },
   ],
+  2028: [
+    { date: "2028-01-01", name: "신정" },
+    { date: "2028-01-26", name: "설날 연휴" },
+    { date: "2028-01-27", name: "설날" },
+    { date: "2028-01-28", name: "설날 연휴" },
+    { date: "2028-03-01", name: "삼일절" },
+    { date: "2028-05-02", name: "석가탄신일" },
+    { date: "2028-05-05", name: "어린이날" },
+    { date: "2028-06-06", name: "현충일" },
+    { date: "2028-08-15", name: "광복절" },
+    { date: "2028-10-02", name: "추석 연휴" },
+    { date: "2028-10-03", name: "추석·개천절" },
+    { date: "2028-10-04", name: "추석 연휴" },
+    { date: "2028-10-05", name: "대체공휴일(개천절)" },
+    { date: "2028-10-09", name: "한글날" },
+    { date: "2028-12-25", name: "성탄절" },
+  ],
+  2029: [
+    { date: "2029-01-01", name: "신정" },
+    { date: "2029-02-12", name: "설날 연휴" },
+    { date: "2029-02-13", name: "설날" },
+    { date: "2029-02-14", name: "설날 연휴" },
+    { date: "2029-03-01", name: "삼일절" },
+    { date: "2029-05-05", name: "어린이날" },
+    { date: "2029-05-07", name: "대체공휴일(어린이날)" },
+    { date: "2029-05-20", name: "석가탄신일" },
+    { date: "2029-05-21", name: "대체공휴일(석가탄신일)" },
+    { date: "2029-06-06", name: "현충일" },
+    { date: "2029-08-15", name: "광복절" },
+    { date: "2029-09-21", name: "추석 연휴" },
+    { date: "2029-09-22", name: "추석" },
+    { date: "2029-09-23", name: "추석 연휴" },
+    { date: "2029-09-24", name: "대체공휴일(추석)" },
+    { date: "2029-10-03", name: "개천절" },
+    { date: "2029-10-09", name: "한글날" },
+    { date: "2029-12-25", name: "성탄절" },
+  ],
+  2030: [
+    { date: "2030-01-01", name: "신정" },
+    { date: "2030-02-02", name: "설날 연휴" },
+    { date: "2030-02-03", name: "설날" },
+    { date: "2030-02-04", name: "설날 연휴" },
+    { date: "2030-02-05", name: "대체공휴일(설날)" },
+    { date: "2030-03-01", name: "삼일절" },
+    { date: "2030-05-05", name: "어린이날" },
+    { date: "2030-05-06", name: "대체공휴일(어린이날)" },
+    { date: "2030-05-09", name: "석가탄신일" },
+    { date: "2030-06-06", name: "현충일" },
+    { date: "2030-08-15", name: "광복절" },
+    { date: "2030-09-11", name: "추석 연휴" },
+    { date: "2030-09-12", name: "추석" },
+    { date: "2030-09-13", name: "추석 연휴" },
+    { date: "2030-10-03", name: "개천절" },
+    { date: "2030-10-09", name: "한글날" },
+    { date: "2030-12-25", name: "성탄절" },
+  ],
 };
 
 /** [start, end] 구간의 공휴일 이벤트. href 없음 — 공휴일은 클릭 대상이 아니다. */
@@ -236,44 +328,44 @@ export function holidayEventsForRange(start: Date, end: Date): CalendarEvent[] {
   return events;
 }
 
-// ─── 행사(Campaign) → 캘린더 이벤트 ───
+// ─── 행사(Event) → 캘린더 이벤트 ───
 
 /**
  * 행사 하나를 캘린더 이벤트로 변환한다.
  * - 진행 기간(runStart~runEnd): 범위 이벤트 1개 (월간 그리드에서는 각 날짜에 개별 표시).
  * - 신청 마감(recruitEnd): 종일 마감 이벤트 1개.
  * - 모집 시작일은 캘린더 노이즈라 생략(스펙) — D-day 라벨이 모집 시작을 이미 안내한다.
- * status 라벨은 campaignLifecycle() 재사용 — 카드·상세와 동일 기준.
+ * status 라벨은 eventLifecycle() 재사용 — 카드·상세와 동일 기준.
  */
-export function mapCampaignToCalendarEvents(campaign: Campaign): CalendarEvent[] {
-  const lifecycle = campaignLifecycle(campaign);
+export function mapEventToCalendarEvents(event: Event): CalendarEvent[] {
+  const lifecycle = eventLifecycle(event);
   const events: CalendarEvent[] = [];
-  const href = `/campaigns/${campaign.id}`;
+  const href = `/events/${event.id}`;
 
-  if (isIsoDate(campaign.runStart)) {
-    const endDate = isIsoDate(campaign.runEnd) && campaign.runEnd > campaign.runStart ? campaign.runEnd : undefined;
+  if (isIsoDate(event.runStart)) {
+    const endDate = isIsoDate(event.runEnd) && event.runEnd > event.runStart ? event.runEnd : undefined;
     events.push({
-      id: `campaign-${campaign.id}-run`,
-      title: campaign.title,
+      id: `event-${event.id}-run`,
+      title: event.title,
       type: "event",
-      startDate: campaign.runStart,
+      startDate: event.runStart,
       endDate,
-      location: campaign.place ?? undefined,
-      source: "campaign",
-      sourceId: campaign.id,
+      location: event.place ?? undefined,
+      source: "event",
+      sourceId: event.id,
       href,
       status: lifecycle.dday,
     });
   }
 
-  if (isIsoDate(campaign.recruitEnd) && lifecycle.phase !== "ended") {
+  if (isIsoDate(event.recruitEnd) && lifecycle.phase !== "ended") {
     events.push({
-      id: `campaign-${campaign.id}-deadline`,
-      title: `${campaign.title} 신청 마감`,
+      id: `event-${event.id}-deadline`,
+      title: `${event.title} 신청 마감`,
       type: "deadline",
-      startDate: campaign.recruitEnd,
-      source: "campaign",
-      sourceId: campaign.id,
+      startDate: event.recruitEnd,
+      source: "event",
+      sourceId: event.id,
       href,
       status: lifecycle.dday,
     });
@@ -367,7 +459,7 @@ export type MonthEventsOptions = {
 
 /** 해당 월의 날짜별 이벤트 맵 (공휴일 + 예배 반복 + 행사 + extraEvents). key = yyyy-MM-dd. */
 export function getEventsForMonth(
-  campaigns: Campaign[],
+  events: Event[],
   year: number,
   monthIndex: number,
   options: MonthEventsOptions = {},
@@ -377,9 +469,9 @@ export function getEventsForMonth(
   const worship = mapWorshipToCalendarEvents(year, monthIndex).filter(
     (event) => options.includeDaily || event.type !== "prayer",
   );
-  const campaignEvents = campaigns.flatMap(mapCampaignToCalendarEvents);
+  const eventEvents = events.flatMap(mapEventToCalendarEvents);
   return expandByDate(
-    [...holidayEventsForRange(first, last), ...worship, ...campaignEvents, ...(options.extraEvents ?? [])],
+    [...holidayEventsForRange(first, last), ...worship, ...eventEvents, ...(options.extraEvents ?? [])],
     first,
     last,
   );
@@ -392,7 +484,7 @@ export type WeekDayEvents = { dateKey: string; events: CalendarEvent[] };
  * 새벽 기도회(매일 반복)도 포함한다. 일정이 없는 날짜는 결과에서 제외.
  */
 export function getEventsForWeek(
-  campaigns: Campaign[],
+  events: Event[],
   today: Date = new Date(),
   extraEvents: CalendarEvent[] = [],
 ): WeekDayEvents[] {
@@ -400,9 +492,9 @@ export function getEventsForWeek(
   // 오늘이 일요일이면 오늘 하루, 아니면 다가오는 일요일까지.
   const end = start.getDay() === 0 ? start : addDays(start, 7 - start.getDay());
   const worship = worshipEventsForRange(start, end);
-  const campaignEvents = campaigns.flatMap(mapCampaignToCalendarEvents);
+  const eventEvents = events.flatMap(mapEventToCalendarEvents);
   const byDate = expandByDate(
-    [...holidayEventsForRange(start, end), ...worship, ...campaignEvents, ...extraEvents],
+    [...holidayEventsForRange(start, end), ...worship, ...eventEvents, ...extraEvents],
     start,
     end,
   );

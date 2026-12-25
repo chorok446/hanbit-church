@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Library, Link2, Loader2, PlusCircle, Save, Search, Trash2, Upload, X } from "lucide-react";
 import { StatePanel } from "@/components/ui/state-panel";
+import { useModalDialog } from "@/lib/use-modal-dialog";
 import { ApiError, apiErrorMessage } from "@/lib/api";
 import { formatDateLabel } from "@/data/calendar";
 import {
@@ -462,13 +463,13 @@ export function SetlistForm({
                   >
                     {index + 1}
                   </span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => moveSong(index, -1)}
                       disabled={index === 0}
                       aria-label={`${index + 1}번 곡 위로`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border disabled:opacity-30"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-full border disabled:opacity-30"
                       style={{ borderColor: "var(--border)", color: "var(--foreground)" }}
                     >
                       <ArrowUp size={14} aria-hidden />
@@ -478,7 +479,7 @@ export function SetlistForm({
                       onClick={() => moveSong(index, 1)}
                       disabled={index === songs.length - 1}
                       aria-label={`${index + 1}번 곡 아래로`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border disabled:opacity-30"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-full border disabled:opacity-30"
                       style={{ borderColor: "var(--border)", color: "var(--foreground)" }}
                     >
                       <ArrowDown size={14} aria-hidden />
@@ -489,7 +490,7 @@ export function SetlistForm({
                         setSongs((prev) => prev.filter((s) => s.clientKey !== song.clientKey))
                       }
                       aria-label={`${index + 1}번 곡 삭제`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border"
+                      className="ml-1 inline-flex h-11 w-11 items-center justify-center rounded-full border"
                       style={{ borderColor: "var(--border)", color: "var(--danger)" }}
                     >
                       <Trash2 size={14} aria-hidden />
@@ -607,7 +608,7 @@ export function SetlistForm({
                           })
                         }
                         aria-label={`${index + 1}번 곡 링크 ${linkIndex + 1} 삭제`}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border"
                         style={{ borderColor: "var(--border)", color: "var(--danger)" }}
                       >
                         <Trash2 size={13} aria-hidden />
@@ -620,7 +621,7 @@ export function SetlistForm({
                       onClick={() =>
                         patchSong(song.clientKey, { links: [...song.links, { label: "", url: "" }] })
                       }
-                      className="inline-flex min-h-9 items-center gap-1.5 text-[13px] underline underline-offset-2"
+                      className="inline-flex min-h-11 items-center gap-1.5 text-[13px] underline underline-offset-2"
                       style={{ color: "var(--foreground-muted)" }}
                     >
                       <Link2 size={13} aria-hidden />
@@ -630,7 +631,7 @@ export function SetlistForm({
                       type="button"
                       onClick={() => pickFile(song.clientKey)}
                       disabled={uploading}
-                      className="inline-flex min-h-9 items-center gap-1.5 text-[13px] underline underline-offset-2 disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center gap-1.5 text-[13px] underline underline-offset-2 disabled:opacity-50"
                       style={{ color: "var(--foreground-muted)" }}
                     >
                       <Upload size={13} aria-hidden />
@@ -684,7 +685,7 @@ export function SetlistForm({
                           })
                         }
                         aria-label={`${index + 1}번 곡 파트 메모 ${entryIndex + 1} 삭제`}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border"
                         style={{ borderColor: "var(--border)", color: "var(--danger)" }}
                       >
                         <Trash2 size={13} aria-hidden />
@@ -698,7 +699,7 @@ export function SetlistForm({
                         partNotes: [...song.partNotes, { part: PRAISE_PARTS[1], note: "" }],
                       })
                     }
-                    className="inline-flex min-h-9 items-center gap-1.5 text-[13px] underline underline-offset-2"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-[13px] underline underline-offset-2"
                     style={{ color: "var(--foreground-muted)" }}
                   >
                     <PlusCircle size={13} aria-hidden />
@@ -802,7 +803,7 @@ export function SetlistForm({
                       setNotices((prev) => prev.filter((n) => n.clientKey !== notice.clientKey))
                     }
                     aria-label={`${index + 1}번 공지 삭제`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border"
                     style={{ borderColor: "var(--border)", color: "var(--danger)" }}
                   >
                     <Trash2 size={14} aria-hidden />
@@ -853,8 +854,7 @@ export function SetlistForm({
           type="button"
           onClick={() => void save()}
           disabled={saving}
-          className="inline-flex min-h-12 items-center gap-1.5 rounded-full px-7 text-[14px] font-medium text-[var(--cta-fg)] disabled:opacity-60"
-          style={{ background: "var(--cta-bg)" }}
+          className="cta-solid inline-flex min-h-12 items-center gap-1.5 rounded-full px-7 text-[14px] font-medium disabled:opacity-60"
         >
           <Save size={15} aria-hidden />
           {saving ? "저장 중…" : initial ? "콘티 수정 저장" : "콘티 등록"}
@@ -883,6 +883,7 @@ function SongLibraryPicker({
   onClose: () => void;
   onPick: (entry: PraiseSongLibraryEntry) => void;
 }) {
+  const { dialogRef, onBackdropClick } = useModalDialog(onClose);
   const [query, setQuery] = useState("");
   // result.key === query 가 아니면 로딩 중으로 취급(effect 안 동기 setState 없이 로딩 표현).
   const [result, setResult] = useState<{ key: string; entries: PraiseSongLibraryEntry[]; error: boolean } | null>(null);
@@ -910,19 +911,13 @@ function SongLibraryPicker({
   const error = loading ? false : result.error;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
-      style={{ background: "rgba(var(--ink-rgb), 0.4)" }}
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-label="곡 라이브러리"
-      onClick={onClose}
+      className="dialog-pop max-h-[80vh] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-3xl border p-0 backdrop:bg-[rgba(var(--ink-rgb),0.4)]"
+      style={{ background: "var(--card)", borderColor: "var(--border)" }}
+      onClick={onBackdropClick}
     >
-      <div
-        className="max-h-[80vh] w-full max-w-lg overflow-hidden rounded-3xl border"
-        style={{ background: "var(--card)", borderColor: "var(--border)" }}
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-center justify-between gap-2 border-b p-5" style={{ borderColor: "var(--border)" }}>
           <h3
             className="text-[18px]"
@@ -934,7 +929,7 @@ function SongLibraryPicker({
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border"
             style={{ borderColor: "var(--border)", color: "var(--foreground)" }}
           >
             <X size={14} aria-hidden />
@@ -951,6 +946,7 @@ function SongLibraryPicker({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="곡명 검색"
               placeholder="곡명 검색 (예: 은혜)"
               className="w-full rounded-2xl border py-3 pl-10 pr-4 text-[14px] outline-none placeholder:opacity-50"
               style={inputStyle}
@@ -997,7 +993,6 @@ function SongLibraryPicker({
             </ul>
           )}
         </div>
-      </div>
-    </div>
+    </dialog>
   );
 }
