@@ -38,8 +38,15 @@ class SeedRunner(
     @Value("\${app.admin.name}") private val adminName: String,
     // 시드의 공식 계정 표시명 — 배포 교회명(env)을 따라간다(리브랜드 잔재가 신뢰 표면에 노출되지 않게).
     @Value("\${app.church.name:한빛교회}") private val churchName: String,
+    // 예시 글·행사 등은 개발·시연용. 운영(prod)은 기본 false 라 빈 DB 에 가짜 기도제목 같은 글이 공개되지 않는다.
+    @Value("\${app.seed.demo-content:true}") private val demoContent: Boolean,
 ) : CommandLineRunner {
     override fun run(vararg args: String) {
+        if (demoContent) seedDemoContent()
+        seedAdmin()
+    }
+
+    private fun seedDemoContent() {
         if (posts.count() == 0L) {
             posts.saveAll(PostSeed.posts(churchName).reversed().onEachIndexed { i, p -> p.seq = (i + 1).toLong() })
         }
@@ -55,7 +62,6 @@ class SeedRunner(
         if (cellGroups.count() == 0L) {
             cellGroups.saveAll(CellGroupSeed.groups(java.time.Instant.now()))
         }
-        seedAdmin()
     }
 
     /**

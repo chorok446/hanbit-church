@@ -1,8 +1,10 @@
 package com.hanbit.api.security
 
 import com.hanbit.api.auth.User
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
@@ -30,10 +32,16 @@ import org.springframework.transaction.annotation.Transactional
 @ActiveProfiles("prod")
 @Transactional
 class SecurityProdProfileTest(
+    @param:Value("\${app.seed.demo-content}") private val demoContent: Boolean,
     @param:Autowired private val mvc: MockMvc,
     @param:Autowired private val jwt: JwtService,
     @param:Autowired private val users: com.hanbit.api.auth.UserRepository,
 ) {
+    @Test
+    fun `prod 에서는 예시 콘텐츠 시드가 기본으로 꺼져 있다`() {
+        assertThat(demoContent).isFalse()
+    }
+
     @Test
     fun `prod 에서는 플래그와 무관하게 일반 회원의 행사 개설이 403`() {
         // prod 컨텍스트에는 테스트 시드가 없으므로 회원을 직접 저장한다(JwtAuthFilter 가 DB 존재를 검증).
