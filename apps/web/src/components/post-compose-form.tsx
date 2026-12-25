@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { ChevronDown, ChevronUp, Image as ImageIcon, Link2, Loader2, Plus, X } from "lucide-react";
 import { RichTextEditor } from "@/components/rich-text-editor-dynamic";
 import { ImageFileUploadButton } from "@/components/image-file-upload-button";
+import { useMembersImageRetry } from "@/lib/use-members-image-retry";
 import { toast } from "sonner";
 import {
   isValidPostImageUrl,
@@ -32,6 +33,7 @@ type PostComposeFormProps = {
 
 function ImagePreview({ src, index }: { src: string; index: number }) {
   const [failed, setFailed] = useState(false);
+  const { imgKey, onError } = useMembersImageRetry(src, () => setFailed(true));
 
   if (failed) {
     return (
@@ -49,11 +51,12 @@ function ImagePreview({ src, index }: { src: string; index: number }) {
 
   return (
     <img
+      key={imgKey}
       src={src}
       alt={`첨부 이미지 미리보기 ${index + 1}`}
       className="h-full w-full object-cover"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={onError}
     />
   );
 }

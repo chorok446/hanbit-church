@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 import { uploadThumbUrl } from "@/lib/upload-thumb";
+import { useMembersImageRetry } from "@/lib/use-members-image-retry";
 import { CARD_IMAGE_SIZES, unsplashSrcSet } from "@/lib/unsplash-srcset";
 
 type FallbackImageProps = {
@@ -39,6 +40,9 @@ export function FallbackImage({
   const thumbSrc = thumbnail ? uploadThumbUrl(src) : src;
   const useThumb = thumbnail && !thumbFailed && thumbSrc !== src;
   const currentSrc = useThumb ? thumbSrc : src;
+  const { imgKey, onError } = useMembersImageRetry(currentSrc, () =>
+    useThumb ? setThumbFailed(true) : setFailed(true),
+  );
 
   if (failed || !hasSrc) {
     const label = errorText ?? alt;
@@ -67,6 +71,7 @@ export function FallbackImage({
   const srcSet = unsplashSrcSet(currentSrc);
   return (
     <img
+      key={imgKey}
       src={currentSrc}
       srcSet={srcSet}
       sizes={srcSet ? sizes : undefined}
@@ -76,7 +81,7 @@ export function FallbackImage({
       decoding="async"
       // 외부 호스트 이미지에 열람 페이지 URL(리퍼러)을 넘기지 않는다 — 추적 표면 축소(백엔드 https 강제와 함께).
       referrerPolicy="no-referrer"
-      onError={() => (useThumb ? setThumbFailed(true) : setFailed(true))}
+      onError={onError}
       aria-hidden={decorative || undefined}
     />
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMembersImageRetry } from "@/lib/use-members-image-retry";
 import { useTilt } from "@/lib/use-tilt";
 import {
   Heart,
@@ -69,6 +70,7 @@ export function PostDetailHero({
   // 대표 이미지가 없으면(텍스트 전용 글 — 교제/피드에 흔함) 왼쪽 이미지 열을 접어 검은 빈 패널을 없애고
   // 본문 카드가 전체 폭을 쓰게 한다. src 없는 <img> 는 onError 가 안 떠서 imageFailed 폴백으로도 못 가린다.
   const hasHeroImage = p.images.length > 0;
+  const heroImage = useMembersImageRetry(p.images[idx] ?? "", onImageError);
 
   return (
     <div style={{ perspective: 1400 }}>
@@ -88,12 +90,12 @@ export function PostDetailHero({
           ) : (
             // eslint-disable-next-line @next/next/no-img-element -- 원격 사용자 업로드 URL(임의 도메인)이라 next/image 최적화 대상이 아니다
             <img
-              key={idx}
+              key={heroImage.imgKey}
               src={p.images[idx]}
               alt={`게시글 이미지 ${idx + 1}`}
               className="fade-in w-full h-full object-cover"
               referrerPolicy="no-referrer"
-              onError={onImageError}
+              onError={heroImage.onError}
             />
           )}
           {p.images.length > 1 && (

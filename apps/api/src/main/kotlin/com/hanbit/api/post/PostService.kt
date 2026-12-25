@@ -10,7 +10,6 @@ import com.hanbit.api.common.ListingLimits.MAX_SITEMAP_PAGE_SIZE
 import com.hanbit.api.common.SitemapIdsResponse
 import com.hanbit.api.common.presenceByPage
 import com.hanbit.api.common.totalPages
-import com.hanbit.api.media.MediaUploadService
 import com.hanbit.api.notification.NotificationService
 import com.hanbit.api.notification.NotificationType
 import com.hanbit.api.security.AuthUser
@@ -40,7 +39,7 @@ class PostService(
     private val commentRepo: PostCommentRepository,
     private val postSearch: PostSearchRepository,
     private val notifications: NotificationService,
-    private val uploads: MediaUploadService,
+    private val membersImages: MembersImageService,
     private val clock: Clock,
 ) {
     @Transactional(readOnly = true)
@@ -269,16 +268,8 @@ class PostService(
         val post = repo.findById(id).orElseThrow {
             ResponseStatusException(HttpStatus.NOT_FOUND, "post $id not found")
         }
-        // 삭제(soft delete)된 게시글은 작성자에게도 존재하지 않는 것으로 취급한다.
-        if (post.deletedAt != null) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "post $id not found")
-        }
-        // 숨김 게시글은 작성자에게만 보인다(hidden 플래그 포함). 그 외에는 존재를 드러내지 않는 404.
-        if (post.hiddenAt != null && (post.authorUserId == null || post.authorUserId != currentUserId)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "post $id not found")
-        }
-        // 교인만 공개는 비로그인에게 존재를 드러내지 않는 404.
-        if (post.visibility == PostVisibility.MEMBERS && currentUserId == null) {
+        // 삭제·숨김(작성자 제외)·교인만 공개(비로그인)는 존재를 드러내지 않는 404.
+        if (!post.isViewableBy(currentUserId)) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "post $id not found")
         }
         // 조회수 증가 — 엔티티 dirty checking 대신 원자적 UPDATE 로 동시 조회 유실을 막는다.
@@ -451,14 +442,15 @@ class PostService(
         val fields = normalizeFields(req.text, req.tags, req.images, req.eventId)
         val profileImageUrl = users.findById(author.id).orElse(null)?.profileImageUrl
         val now = Instant.now(clock)
+        val postId = "p-${UUID.randomUUID()}"
         return repo.save(
             Post(
-                id = "p-${UUID.randomUUID()}",
+                id = postId,
                 author = Author(author.name, author.verified, profileImageUrl),
                 time = "방금 전",
                 text = fields.text,
                 tags = fields.tags,
-                images = protectImagesIfMembers(fields.images, visibility),
+                images = protectImagesIfMembers(fields.images, visibility, postId, author.id),
                 likes = 0,
                 comments = 0,
                 eventId = fields.eventId,
@@ -501,15 +493,24 @@ class PostService(
         return parsed
     }
 
-    /** 공개 범위 정규화. 미지정=PUBLIC, MEMBERS 는 기도 전용, 그 외 값은 400. */
     /**
-     * 교인만 공개(MEMBERS) 글의 로컬 업로드 이미지를 인증 서빙 경로로 보호한다(파일 이동 + URL 재작성).
-     * 외부·이미 보호된 URL 은 그대로라 수정 왕복에 멱등. visibility 는 생성 후 불변이므로 역방향(공개 전환)은 없다.
-     * ponytail: 같은 업로드 URL 을 다른 공개 글이 참조 중이면 그 글의 이미지가 깨진다 — 참조 추적이 필요해지면 개선.
+     * 교인만 공개(MEMBERS) 글의 업로드 이미지를 이 글에 묶고 인증 서빙 경로로 보호한다([MembersImageService]).
+     * visibility 는 생성 후 불변이므로 역방향(공개 전환)은 없다.
      */
-    private fun protectImagesIfMembers(images: List<String>, visibility: String): List<String> =
-        if (visibility == PostVisibility.MEMBERS) images.map(uploads::protectMembersImageUrl) else images
+    private fun protectImagesIfMembers(
+        images: List<String>,
+        visibility: String,
+        postId: String,
+        authorUserId: Long,
+        currentImages: List<String> = emptyList(),
+    ): List<String> =
+        if (visibility == PostVisibility.MEMBERS) {
+            membersImages.protectForPost(images, postId, authorUserId, currentImages)
+        } else {
+            images
+        }
 
+    /** 공개 범위 정규화. 미지정=PUBLIC, MEMBERS 는 기도 전용, 그 외 값은 400. */
     private fun normalizeVisibility(raw: String?, category: String): String {
         val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return PostVisibility.PUBLIC
         if (value !in PostVisibility.ALL) badRequest("공개 범위는 PUBLIC 또는 MEMBERS 만 가능합니다.")
@@ -632,7 +633,7 @@ class PostService(
         val fields = normalizeFields(req.text, req.tags, req.images, req.eventId)
         post.text = fields.text
         post.tags = fields.tags
-        post.images = protectImagesIfMembers(fields.images, post.visibility)
+        post.images = protectImagesIfMembers(fields.images, post.visibility, postId, userId, post.images)
         post.eventId = fields.eventId
         post.category = category
         post.attachments = attachments

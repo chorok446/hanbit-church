@@ -42,6 +42,17 @@ const val SCHEDULED_HIDDEN_REASON = "예약 게시 대기"
  */
 fun Post.isScheduledPending(): Boolean = publishAt != null && hiddenReason == SCHEDULED_HIDDEN_REASON
 
+/**
+ * 글 상세를 볼 수 있는지. 상세·댓글·교인 전용 이미지가 함께 쓰는 단일 판정이다.
+ * 삭제 = 모두 불가, 숨김 = 작성자만, 교인만 공개 = 로그인(승인 교인)만.
+ */
+fun Post.isViewableBy(viewerId: Long?): Boolean = when {
+    deletedAt != null -> false
+    hiddenAt != null && (authorUserId == null || authorUserId != viewerId) -> false
+    visibility == PostVisibility.MEMBERS && viewerId == null -> false
+    else -> true
+}
+
 object PostCategory {
     const val NOTICE = "NOTICE" // 공지
     const val BULLETIN = "BULLETIN" // 주보
