@@ -1,5 +1,16 @@
 package com.hanbit.api.auth
 
+import com.hanbit.api.cellgroup.CellGroup
+import com.hanbit.api.cellgroup.CellGroupMeeting
+import com.hanbit.api.cellgroup.CellGroupMeetingRepository
+import com.hanbit.api.cellgroup.CellGroupMember
+import com.hanbit.api.cellgroup.CellGroupMemberRepository
+import com.hanbit.api.cellgroup.CellGroupRepository
+import com.hanbit.api.cellgroup.CellMeetingAttendance
+import com.hanbit.api.devotion.Devotion
+import com.hanbit.api.devotion.DevotionComment
+import com.hanbit.api.devotion.DevotionCommentRepository
+import com.hanbit.api.devotion.DevotionRepository
 import com.hanbit.api.event.Event
 import com.hanbit.api.event.EventBody
 import com.hanbit.api.event.EventComment
@@ -19,7 +30,10 @@ import com.hanbit.api.post.PostCommentRepository
 import com.hanbit.api.post.PostLike
 import com.hanbit.api.post.PostLikeRepository
 import com.hanbit.api.post.PostRepository
+import com.hanbit.api.praise.PraiseAssignment
+import com.hanbit.api.praise.PraiseAssignmentRepository
 import com.hanbit.api.security.JwtService
+import jakarta.persistence.EntityManager
 import tools.jackson.databind.json.JsonMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -34,6 +48,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 @SpringBootTest
@@ -53,6 +68,13 @@ class AccountDeletionTest(
     @param:Autowired private val eventComments: EventCommentRepository,
     @param:Autowired private val participants: EventParticipantRepository,
     @param:Autowired private val notifications: NotificationRepository,
+    @param:Autowired private val devotions: DevotionRepository,
+    @param:Autowired private val devotionComments: DevotionCommentRepository,
+    @param:Autowired private val assignments: PraiseAssignmentRepository,
+    @param:Autowired private val cellGroups: CellGroupRepository,
+    @param:Autowired private val cellGroupMembers: CellGroupMemberRepository,
+    @param:Autowired private val cellGroupMeetings: CellGroupMeetingRepository,
+    @param:Autowired private val entityManager: EntityManager,
 ) {
     private fun saveUser(
         email: String,
@@ -305,5 +327,62 @@ class AccountDeletionTest(
         saveUser(email, password = "Known1!x", deletedAt = Instant.parse("2026-06-30T00:00:00Z"))
 
         login(email, "Known1!x").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `탈퇴하면 큐티·찬양팀·목장에 남은 이름과 계정 부가 정보도 정리한다`() {
+        val user = saveUser("delete-everywhere@hanbit.com")
+        val userId = requireNotNull(user.id)
+        user.profileImageUrl = "https://example.com/me.png"
+        user.totpSecret = "SECRET"
+        user.praiseRole = PraiseRole.MEMBER.name
+        user.praiseParts = listOf(PraisePart.VOCAL.name)
+        users.saveAndFlush(user)
+        val suffix = UUID.randomUUID().toString()
+        val now = Instant.parse("2026-06-30T00:00:00Z")
+
+        val devotionId = "delete-dv-$suffix"
+        devotions.saveAndFlush(
+            Devotion(
+                id = devotionId, devotionDate = LocalDate.of(2001, 1, 2), verseRef = "시편 1:1", verseText = "본문",
+                meditation = "묵상", authorName = "초청 설교자", authorUserId = userId, createdAt = now, updatedAt = now,
+            ),
+        )
+        val commentId = "delete-dvc-$suffix"
+        devotionComments.saveAndFlush(DevotionComment(commentId, devotionId, user.name, userId, "은혜", now))
+        val assignmentId = "delete-pa-$suffix"
+        assignments.saveAndFlush(PraiseAssignment(assignmentId, "ps-$suffix", userId, user.name, PraisePart.VOCAL.name))
+        val groupId = "delete-cg-$suffix"
+        cellGroups.saveAndFlush(CellGroup(groupId, "목장", leaderUserId = userId, createdAt = now, updatedAt = now))
+        cellGroupMembers.saveAndFlush(CellGroupMember("delete-cgm-$suffix", groupId, userId, user.name, joinedAt = now))
+        val meetingId = "delete-cgmt-$suffix"
+        cellGroupMeetings.saveAndFlush(
+            CellGroupMeeting(
+                id = meetingId, cellGroupId = groupId, title = "모임", meetAt = now,
+                attendance = listOf(
+                    CellMeetingAttendance(userId, user.name),
+                    CellMeetingAttendance(2L, "다른 교인"),
+                ),
+                createdAt = now, updatedAt = now,
+            ),
+        )
+
+        deleteAccount(user, "Current1!", "탈퇴합니다").andExpect { status { isOk() } }
+        entityManager.flush()
+        entityManager.clear()
+
+        val deleted = users.findById(userId).orElseThrow()
+        assertThat(deleted.profileImageUrl).isNull()
+        assertThat(deleted.totpSecret).isNull()
+        assertThat(deleted.praiseRole).isNull()
+        assertThat(deleted.praiseParts).isNull()
+        // 본인 이름이 아닌 표시 이름(초청 설교자)은 그대로 둔다.
+        assertThat(devotions.findById(devotionId).orElseThrow().authorName).isEqualTo("초청 설교자")
+        assertThat(devotionComments.findById(commentId).orElseThrow().authorName).isEqualTo("탈퇴한 사용자")
+        assertThat(assignments.findById(assignmentId).orElseThrow().displayName).isEqualTo("탈퇴한 사용자")
+        assertThat(cellGroups.findById(groupId).orElseThrow().leaderUserId).isNull()
+        assertThat(cellGroupMembers.findByUserId(userId)).isEmpty()
+        assertThat(cellGroupMeetings.findById(meetingId).orElseThrow().attendance?.map { it.displayName })
+            .containsExactly("탈퇴한 사용자", "다른 교인")
     }
 }

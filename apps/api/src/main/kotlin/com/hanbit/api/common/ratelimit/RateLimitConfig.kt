@@ -32,7 +32,18 @@ class RateLimitConfig {
             order = Ordered.HIGHEST_PRECEDENCE + 51
             // /api/new-family 는 비로그인 공개 POST(SecurityConfig) — ruleFor 가 REPORT_CREATE 를 반환해도
             // 등록 패턴에 없으면 필터 미실행이라 무제한 스팸 등록에 노출된다. 반드시 포함.
-            addUrlPatterns("/api/reports", "/api/new-family", "/api/posts/*", "/api/events/*", "/api/media", "/api/media/document")
+            // 찬양팀 파일·큐티 댓글·사용자 차단도 같은 이유로 ruleFor 규칙과 항상 짝을 맞춘다.
+            addUrlPatterns(
+                "/api/reports",
+                "/api/new-family",
+                "/api/posts/*",
+                "/api/events/*",
+                "/api/devotions/*",
+                "/api/users/*",
+                "/api/media",
+                "/api/media/document",
+                "/api/praise/files",
+            )
         }
 }
 

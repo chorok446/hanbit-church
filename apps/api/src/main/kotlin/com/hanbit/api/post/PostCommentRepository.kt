@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional
 
 interface PostCommentRepository : JpaRepository<PostComment, String> {
     fun findByPostIdOrderBySeqAsc(postId: String): List<PostComment>
-    fun findByPostId(postId: String, pageable: Pageable): Page<PostComment>
     fun findByIdAndPostId(id: String, postId: String): PostComment?
 
     // 공개 노출 경로용(숨김 제외).

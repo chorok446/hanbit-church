@@ -7,7 +7,6 @@ import org.springframework.web.server.ResponseStatusException
 interface UserRepository : JpaRepository<User, Long> {
     fun findByEmail(email: String): User?
     fun existsByEmail(email: String): Boolean
-    fun countByDeletedAtIsNull(): Long
 
     // 관리자 대시보드 "활동 회원" — 승인 대기 계정은 세지 않는다(전용 가입 승인 목록에서 관리).
     fun countByDeletedAtIsNullAndApprovedAtIsNotNull(): Long
@@ -42,8 +41,6 @@ interface UserRepository : JpaRepository<User, Long> {
     fun findByApprovedAtIsNullAndDeletedAtIsNull(
         pageable: org.springframework.data.domain.Pageable,
     ): org.springframework.data.domain.Page<User>
-
-    fun countByApprovedAtIsNullAndDeletedAtIsNull(): Long
 
     // 공개 사용자 검색. 이름 부분 일치(q 는 소문자). WHERE 는 User.isPubliclyVisible 의 SQL 미러링
     // — 탈퇴·정지·미승인(approvedAt is null) 사용자를 모두 제외한다(단일 기준 유지, isPubliclyVisible·publicUser 와 동일).

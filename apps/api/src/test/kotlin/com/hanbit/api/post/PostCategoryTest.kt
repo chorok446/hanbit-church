@@ -135,4 +135,34 @@ class PostCategoryTest(
 
         mvc.get("/api/posts/search?category=WRONG").andExpect { status { isBadRequest() } }
     }
+
+    @Test
+    fun `일반 사용자는 수정으로 설교로 바꿀 수 없다(403)`() {
+        // 회귀 가드: 작성은 막혀 있었지만 나눔 글을 쓴 뒤 수정으로 설교를 만들 수 있었다.
+        val id = "cat-${UUID.randomUUID()}"
+        posts.saveAndFlush(
+            Post(id, Author("테스터", false), "방금", "본문", emptyList(), emptyList(), 0, 0, seq = 1, authorUserId = 1),
+        )
+        mvc.put("/api/posts/$id") {
+            headers { add("Authorization", "Bearer $token") }
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"text":"본문","category":"SERMON"}"""
+        }.andExpect { status { isForbidden() } }
+    }
+
+    @Test
+    fun `관리자는 자기 글을 설교로 바꿀 수 있다`() {
+        val id = "cat-${UUID.randomUUID()}"
+        posts.saveAndFlush(
+            Post(id, Author("관리자", false), "방금", "본문", emptyList(), emptyList(), 0, 0, seq = 1, authorUserId = 4),
+        )
+        mvc.put("/api/posts/$id") {
+            headers { add("Authorization", "Bearer $adminToken") }
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"text":"본문","category":"SERMON"}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.category") { value("SERMON") }
+        }
+    }
 }

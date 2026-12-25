@@ -49,15 +49,32 @@ class SeedRunnerTest(
     private val email = "bootstrap-security@hanbit.local"
     private val password = "BootstrapOnly1!"
 
-    private fun runner(adminPassword: String = password, adminEmail: String = email) = SeedRunner(
+    private fun runner(
+        adminPassword: String = password,
+        adminEmail: String = email,
+        demoContent: Boolean = true,
+    ) = SeedRunner(
         posts, events, praiseSetlists, devotions, cellGroups, users, encoder, clock,
-        adminEmail, adminPassword, "초기 관리자", "테스트교회",
+        adminEmail, adminPassword, "초기 관리자", "테스트교회", demoContent,
     )
 
     private fun reloadUser(): User {
         entityManager.flush()
         entityManager.clear()
         return requireNotNull(users.findByEmail(email))
+    }
+
+    @Test
+    fun `예시 콘텐츠를 끄면 빈 DB 에 관리자만 만든다`() {
+        devotions.deleteAll()
+        devotions.flush()
+
+        runner(demoContent = false).run()
+        assertThat(devotions.count()).isZero()
+        assertThat(users.findByEmail(email)?.isAdmin).isTrue()
+
+        runner(demoContent = true).run()
+        assertThat(devotions.count()).isPositive()
     }
 
     @ParameterizedTest

@@ -300,7 +300,8 @@ class EventController(
         @PathVariable eventId: String,
         @PathVariable commentId: String,
         @RequestParam(defaultValue = "20") size: Int,
-    ): CommentPageLocationResponse = commentService.getCommentPageLocation(eventId, commentId, size)
+        @AuthenticationPrincipal user: AuthUser?,
+    ): CommentPageLocationResponse = commentService.getCommentPageLocation(eventId, commentId, user?.id, size)
 
     @Operation(summary = "행사 댓글 작성")
     @SecurityRequirement(name = "bearerAuth")

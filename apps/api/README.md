@@ -46,6 +46,7 @@ JWT secret(`JWT_SECRET`), DB 접속 정보, CORS origin 등 민감 설정은 운
 | `JWT_COOKIE_SECURE` | 인증 쿠키 Secure 속성(HTTPS 에서 true) | `false` |
 | `DB_URL` / `DB_USER` / `DB_PASSWORD` | MySQL 접속 | `localhost:3307/hanbit` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | 부트스트랩 관리자 시드(비밀번호 설정 시에만 생성) | 이메일 `admin@hanbit.local` |
+| `SEED_DEMO_CONTENT` | 빈 DB 에 예시 글·행사·콘티·큐티·목장 시드(개발·시연용) | `true` (`prod` 프로파일은 `false`) |
 | `SIGNUP_REQUIRE_APPROVAL` | 가입 승인제 on/off | `true` |
 | `FEATURE_DM` | DM REST API 플래그 | `false` |
 | `UPLOAD_DIR` / `APP_PUBLIC_URL` | 업로드 저장 경로 / 업로드 파일 공개 URL 베이스 | `uploads` / `http://localhost:8080` |
@@ -141,10 +142,10 @@ APP_CORS_ALLOWED_ORIGINS=https://app.example.com,https://www.example.com
 | `POST /api/auth/2fa/verify` | 로그인 IP 버킷 공유 (2FA 코드 무차별 대입 방지) | `rate-limit:auth:login:ip:{clientIp}` |
 | `POST /api/auth/signup` | 10 / 60초 | `rate-limit:auth:signup:ip:{clientIp}` |
 | `POST /api/posts`, `POST /api/events` (본문 생성) | 30 / 60초 (공유 버킷) | `rate-limit:content:create:ip:{clientIp}` |
-| `POST /api/posts/{id}/comments`, `POST /api/events/{id}/comments`, `POST /api/{posts\|events}/{id}/proofs` | 20 / 60초 (댓글·참여 후기 공유 버킷) | `rate-limit:comment:create:ip:{clientIp}` |
+| `POST /api/{posts\|events\|devotions}/{id}/comments`, `POST /api/{posts\|events}/{id}/proofs` | 20 / 60초 (댓글·참여 후기 공유 버킷) | `rate-limit:comment:create:ip:{clientIp}` |
 | `POST /api/reports`, `POST /api/new-family` (비로그인 공개 POST) | 10 / 60초 (공유 버킷) | `rate-limit:report:create:ip:{clientIp}` |
 | `POST /api/media`, `POST /api/media/document`, `POST /api/praise/files` (업로드) | 10 / 60초 (공유 버킷) | `rate-limit:media:upload:ip:{clientIp}` |
-| 좋아요·북마크·참여·차단 토글(`POST /api/{posts\|events}/{id}/{like\|bookmark\|join}`, `POST /api/users/{id}/block`) | 60 / 60초 (공유 버킷) | `rate-limit:interaction:toggle:ip:{clientIp}` |
+| 좋아요·북마크·참여·함께 기도·차단 토글(`POST /api/{posts\|events}/{id}/{like\|bookmark\|join}`, `POST /api/posts/{id}/pray`, `POST /api/users/{id}/block`) | 60 / 60초 (공유 버킷) | `rate-limit:interaction:toggle:ip:{clientIp}` |
 
 - **기준**: 클라이언트 IP. `X-Forwarded-For` 가 있으면 첫 hop 을 사용하고, 없으면 `remoteAddr` 를 사용한다.
 - **알고리즘**: fixed-window. window 는 `app.rate-limit.*.window-seconds`(기본 60초)로 설정한다.

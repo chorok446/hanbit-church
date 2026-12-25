@@ -32,9 +32,22 @@ interface DevotionRepository : JpaRepository<Devotion, String> {
     @Modifying(clearAutomatically = true)
     @Query("update Devotion d set d.comments = case when d.comments > 0 then d.comments - 1 else 0 end where d.id = :id")
     fun decrementComments(@Param("id") id: String)
+
+    /** 탈퇴 익명화. 표시 이름은 등록자가 직접 적을 수도 있어(초청 설교자 등) 본인 이름일 때만 바꾼다. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Devotion d set d.authorName = :name where d.authorUserId = :userId and d.authorName = :currentName")
+    fun anonymizeAuthor(
+        @Param("userId") userId: Long,
+        @Param("currentName") currentName: String,
+        @Param("name") name: String,
+    ): Int
 }
 
 interface DevotionCommentRepository : JpaRepository<DevotionComment, String> {
     fun findByDevotionIdOrderByCreatedAtAscIdAsc(devotionId: String): List<DevotionComment>
     fun deleteByDevotionId(devotionId: String)
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update DevotionComment c set c.authorName = :name where c.authorUserId = :userId")
+    fun anonymizeAuthor(@Param("userId") userId: Long, @Param("name") name: String): Int
 }

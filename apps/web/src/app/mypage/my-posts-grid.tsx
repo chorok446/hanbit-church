@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ExternalLink, EyeOff, Heart, MessageCircle, PenLine, Clock } from "lucide-react";
 import { fetchMyPostsPage, postTimeLabel, type Post } from "@/data/posts";
 import { PaginatedSection } from "./paginated-section";
+import { PostScheduleActions } from "./post-schedule-actions";
 
 // 카드 하단 액션 버튼 공통 클래스. 색은 CSS 토큰이 테마를 처리한다.
 const cardActionClass =
@@ -20,7 +21,7 @@ function scheduledLabel(publishAt: string): string {
   return Number.isNaN(date.getTime()) ? publishAt : scheduledFormatter.format(date);
 }
 
-function MyPostCard({ post }: { post: Post }) {
+function MyPostCard({ post, onChanged }: { post: Post; onChanged: () => void }) {
   const image = post.images[0];
 
   return (
@@ -106,6 +107,14 @@ function MyPostCard({ post }: { post: Post }) {
             <PenLine size={12} aria-hidden /> 편집
           </Link>
         ) : null}
+        {post.ownedByMe && post.hidden && post.publishAt ? (
+          <PostScheduleActions
+            postId={post.id}
+            publishAt={post.publishAt}
+            actionClassName={cardActionClass}
+            onChanged={onChanged}
+          />
+        ) : null}
       </div>
     </article>
   );
@@ -133,11 +142,11 @@ export function MyPostsGrid({ page, onPageChange }: { page: number; onPageChange
           }
         />
       }
-      renderItems={(posts) => (
+      renderItems={(posts, reload) => (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post, i) => (
             <StaggerItem key={post.id} index={i}>
-              <MyPostCard post={post} />
+              <MyPostCard post={post} onChanged={reload} />
             </StaggerItem>
           ))}
         </div>

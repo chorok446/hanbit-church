@@ -1,6 +1,9 @@
 package com.hanbit.api.praise
 
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import java.time.Instant
 
 interface PraiseSetlistRepository : JpaRepository<PraiseSetlist, String>
@@ -10,6 +13,11 @@ interface PraiseAssignmentRepository : JpaRepository<PraiseAssignment, String> {
     fun findBySetlistIdIn(setlistIds: Collection<String>): List<PraiseAssignment>
     fun findBySetlistIdAndUserId(setlistId: String, userId: Long): List<PraiseAssignment>
     fun deleteBySetlistId(setlistId: String)
+
+    /** 탈퇴 익명화. 지난 콘티의 배정 기록은 남기고 이름만 바꾼다. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update PraiseAssignment a set a.displayName = :name where a.userId = :userId")
+    fun anonymizeMember(@Param("userId") userId: Long, @Param("name") name: String): Int
 }
 
 interface PraiseScheduleRepository : JpaRepository<PraiseSchedule, String> {

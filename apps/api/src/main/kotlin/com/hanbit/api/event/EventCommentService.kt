@@ -70,9 +70,14 @@ class EventCommentService(
 
     /** 최신순 댓글 pagination과 같은 정렬 기준으로 대상 댓글이 속한 page를 계산한다. */
     @Transactional(readOnly = true)
-    fun getCommentPageLocation(eventId: String, commentId: String, size: Int): CommentPageLocationResponse {
+    fun getCommentPageLocation(
+        eventId: String,
+        commentId: String,
+        currentUserId: Long?,
+        size: Int,
+    ): CommentPageLocationResponse {
         checkPageSize(size, MAX_PAGE_SIZE)
-        requireExistingEvent(eventId)
+        requireViewableEvent(eventId, currentUserId)
         val target = comments.findByIdAndEventId(commentId, eventId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "comment $commentId not found")
         if (target.hiddenAt != null) {
