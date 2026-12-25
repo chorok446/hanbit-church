@@ -56,4 +56,19 @@ class InteractionRateLimitTest(
             header { exists("Retry-After") }
         }
     }
+
+    @Test
+    fun `함께 기도와 사용자 차단도 IP당 limit 초과 시 429를 반환한다`() {
+        fun send(path: String, ip: String) = mvc.post(path) {
+            headers {
+                add("Authorization", "Bearer $token")
+                add("X-Forwarded-For", ip)
+            }
+        }
+        listOf("/api/posts/missing/pray" to "203.0.113.22", "/api/users/999999/block" to "203.0.113.23")
+            .forEach { (path, ip) ->
+                repeat(2) { send(path, ip).andExpect { status { isNotFound() } } }
+                send(path, ip).andExpect { status { isTooManyRequests() } }
+            }
+    }
 }

@@ -1,6 +1,8 @@
 package com.hanbit.api.common.ratelimit
 
 import com.hanbit.api.auth.User
+import com.hanbit.api.devotion.Devotion
+import com.hanbit.api.devotion.DevotionRepository
 import com.hanbit.api.event.Event
 import com.hanbit.api.event.EventBody
 import com.hanbit.api.event.EventRepository
@@ -24,6 +26,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multi
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 @SpringBootTest
@@ -50,6 +54,7 @@ class ContentWriteRateLimitTest(
     @param:Autowired private val mapper: JsonMapper,
     @param:Autowired private val eventRepo: EventRepository,
     @param:Autowired private val postRepo: PostRepository,
+    @param:Autowired private val devotionRepo: DevotionRepository,
 ) {
     private val token = jwt.issue(
         User(id = 1, email = "content-rate@test.com", passwordHash = "x", name = "작성자", verified = true),
@@ -255,5 +260,42 @@ class ContentWriteRateLimitTest(
             ),
         )
         return id
+    }
+
+    @Test
+    fun `큐티 댓글 작성은 IP당 limit 초과 시 429를 반환한다`() {
+        val devotionId = "rate-dv-${UUID.randomUUID()}"
+        // 시드·다른 테스트와 날짜(UNIQUE)가 겹치지 않는 과거 날짜.
+        devotionRepo.saveAndFlush(
+            Devotion(
+                id = devotionId,
+                devotionDate = LocalDate.of(2001, 1, 1),
+                verseRef = "시편 1:1",
+                verseText = "본문",
+                meditation = "묵상",
+                authorName = "말씀지기",
+                createdAt = Instant.parse("2001-01-01T00:00:00Z"),
+                updatedAt = Instant.parse("2001-01-01T00:00:00Z"),
+            ),
+        )
+        repeat(2) { i ->
+            postComment("/api/devotions/$devotionId/comments", """{"text":"은혜 $i"}""", "203.0.113.16")
+                .andExpect { status { isCreated() } }
+        }
+        postComment("/api/devotions/$devotionId/comments", """{"text":"한도 초과"}""", "203.0.113.16")
+            .andExpect { status { isTooManyRequests() } }
+    }
+
+    @Test
+    fun `찬양팀 파일 업로드는 IP당 업로드 limit 초과 시 429를 반환한다`() {
+        // 회귀 가드: ruleFor 에는 있었지만 필터 등록 패턴에 빠져 한도가 적용되지 않았다.
+        fun upload() = mvc.perform(
+            multipart("/api/praise/files")
+                .file(MockMultipartFile("file", "a.txt", "text/plain", byteArrayOf(1)))
+                .header("Authorization", "Bearer $token")
+                .header("X-Forwarded-For", "203.0.113.17"),
+        )
+        repeat(2) { upload().andExpect(status().is4xxClientError) }
+        upload().andExpect(status().isTooManyRequests)
     }
 }
