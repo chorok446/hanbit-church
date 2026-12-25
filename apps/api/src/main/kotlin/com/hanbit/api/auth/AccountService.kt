@@ -104,13 +104,19 @@ class AccountService(
         }
 
         val id = requireNotNull(user.id)
+        val currentName = user.name
         user.email = "deleted-$id-${UUID.randomUUID()}@deleted.local"
         user.name = DELETED_USER_NAME
         user.passwordHash = encoder.encode(UUID.randomUUID().toString())!!
+        user.profileImageUrl = null
+        user.totpSecret = null
+        user.totpEnabledAt = null
+        user.praiseRole = null
+        user.praiseParts = null
         user.deletedAt = Instant.now(clock)
         repo.saveAndFlush(user)
 
-        authorSnapshot.anonymize(id, DELETED_USER_NAME)
+        authorSnapshot.anonymize(id, currentName, DELETED_USER_NAME)
         accessLogs.deleteForUser(id)
         userBlocks.deleteAllForUser(id)
         return DeleteAccountResponse(deleted = true)
