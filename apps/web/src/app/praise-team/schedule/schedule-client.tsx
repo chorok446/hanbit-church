@@ -18,6 +18,7 @@ import {
 import { PageShell } from "@/components/page-shell";
 import { StatePanel } from "@/components/ui/state-panel";
 import { formatDateLabel } from "@/data/calendar";
+import { toLocalInputValue } from "@/lib/datetime-local";
 import { ApiError, apiErrorMessage } from "@/lib/api";
 import {
   createPraiseSchedule,
@@ -56,14 +57,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       {children}
     </label>
   );
-}
-
-/** ISO instant → datetime-local 입력값(로컬 "yyyy-MM-ddTHH:mm"). */
-function toLocalInputValue(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 type Draft = {
