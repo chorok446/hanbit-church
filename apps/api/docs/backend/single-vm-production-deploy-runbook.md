@@ -40,7 +40,7 @@ Host Nginx :80 / :443          (TLS 종료, vhost 라우팅)
 | 구성 요소 | 실행 방식 | 외부 노출 |
 |-----------|-----------|-----------|
 | Nginx | **호스트** 설치 | **80, 443** 만 |
-| web, api | Docker Compose | Nginx 경유만 (`127.0.0.1` bind) |
+| web, api | Docker Compose | Nginx 경유만 (`127.0.0.1` bind). 업로드 파일은 named volume `api_uploads` |
 | MySQL 8 (`mysql:8.4`) | Docker Compose | **public 금지** — named volume `mysql_data` |
 | Redis/Valkey (`valkey/valkey:8`) | Docker Compose | **public 금지** — 기본 ephemeral |
 
@@ -151,6 +151,7 @@ Apple Silicon 로컬 검증 시 `--platform linux/amd64` 필요([container-image
 | `DOCKERHUB_USERNAME` | Docker Hub namespace | 예: `your-dockerhub-username` |
 | `DASIDA_IMAGE_TAG` | image pin | 예: `sha-xxxxxxxx` |
 | `NEXT_PUBLIC_API_URL` | Web image **build-time** (참고용 기록) | 예: `https://api.example.com` — **런타임 env 로 변경 불가** |
+| `APP_PUBLIC_URL` | 업로드 파일 URL 의 앞부분 (API **런타임 env**) | 예: `https://api.example.com` — `NEXT_PUBLIC_API_URL` 과 같은 값. 업로드 시점에 DB 에 저장되므로 첫 업로드 전에 확정 |
 | `API_INTERNAL_URL` | web 컨테이너 SSR (compose **런타임 env**) | 예: `http://api:8080` — compose 내부 api 서비스 |
 | `SPRING_PROFILES_ACTIVE` | Spring profile | `prod` |
 | `JWT_SECRET` | JWT 서명 | `replace-with-secret-minimum-32-bytes` |
@@ -206,7 +207,8 @@ docker compose \
 - `api` / `web` image: `${DOCKERHUB_USERNAME}/dasida-*:${DASIDA_IMAGE_TAG}`
 - `api` / `web` ports: `127.0.0.1:8080`, `127.0.0.1:3000`
 - `mysql` / `redis`: **published port 없음**
-- `mysql_data` volume 존재
+- `mysql_data`·`api_uploads` volume 존재, `api_uploads` 는 api 의 `/app/uploads` 에 연결
+- api `APP_PUBLIC_URL` 이 실제 API 도메인(`localhost` 아님)
 
 ---
 

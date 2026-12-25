@@ -19,6 +19,10 @@ WORKDIR /app
 RUN groupadd --system --gid 10001 app \
   && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app
 
+# 업로드 저장 폴더(UPLOAD_DIR 기본값 uploads). /app 은 root 소유라 app 사용자가 직접 만들 수 없고,
+# 이미지에 app 소유로 만들어 둬야 빈 named volume 을 붙였을 때 Docker 가 소유권까지 복사한다.
+RUN install -d -o app -g app /app/uploads
+
 COPY --chown=app:app --from=build /workspace/build/libs/*.jar app.jar
 
 USER app
