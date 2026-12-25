@@ -15,7 +15,7 @@
 - **소그룹/목장(구역)**: 목장 디렉터리·내 목장(`/cell-groups`, 로그인 교인 전용), 로스터 관리(후보 검색·전체 교체·새 멤버 합류 알림), 모임 스케줄·모임기록(참석 체크·나눔 노트). 그룹 생성·삭제·로스터 관리는 사역 스태프(ADMIN/OPERATOR/MINISTRY), 정보 수정·모임 기록은 담당 리더(목자)도 가능
 - **캘린더**: 예배 반복 일정 + 행사 + 관리자 수동 일정 + 공휴일(2030년까지), iCal(.ics) 구독 피드
 - **알림**: 타입별 필터 탭 + 안읽음 필터 AND 조합, 유형별 수신 설정(행사·댓글·좋아요), WebSocket 실시간 push, 새 기기 로그인 보안 알림
-- **계정 보안**: 승인제 가입(+이용약관·개인정보 동의), 2단계 인증(TOTP), 접속 기록·현재 세션 표시, 원격 세션 로그아웃(개별/전체·비밀번호 변경 시 자동), 로그아웃 토큰 무효화(denylist)
+- **계정 보안**: 승인제 가입, 2단계 인증(TOTP), 접속 기록·현재 세션 표시, 원격 세션 로그아웃(개별/전체·비밀번호 변경 시 자동), 로그아웃 토큰 무효화(denylist)
 - **계정 복구**: 관리자 임시 비밀번호 발급(1회 노출·강제 변경), 관리자 2FA 해제(인증앱 분실) — 이메일 인프라 없는 오프라인 본인 확인 전제
 - **마이페이지**: 프로필 수정, 계정 설정(비밀번호/이메일 변경, 알림 설정), 접속 기록·세션 관리, 회원 탈퇴
 - **검색/신고**: 통합 검색(게시글·행사·관련도 정렬·최근 검색어), 콘텐츠 신고. 회원 검색·프로필은 교인/관리자 전용
@@ -233,10 +233,10 @@ liveness/readiness probe 는 현재 사용하지 않으며, 배포 환경이 확
 | `POST /api/auth/2fa/verify` | 로그인 IP 버킷 공유 (2FA 코드 무차별 대입 방지) |
 | `POST /api/auth/signup` | 10 / 60초 |
 | `POST /api/posts`, `POST /api/events` (본문 생성) | 30 / 60초 (공유 버킷) |
-| `POST /api/posts/{id}/comments`, `/api/events/{id}/comments`, `.../proofs` | 20 / 60초 (댓글·참여 후기 공유 버킷) |
+| `POST /api/posts/{id}/comments`, `/api/events/{id}/comments`, `/api/devotions/{id}/comments`, `.../proofs` | 20 / 60초 (댓글·참여 후기 공유 버킷) |
 | `POST /api/reports`, `POST /api/new-family` | 10 / 60초 (공유 버킷) |
 | `POST /api/media`, `/api/media/document`, `/api/praise/files` (업로드) | 10 / 60초 (공유 버킷) |
-| 좋아요·북마크·참여·차단 토글 POST | 60 / 60초 (공유 버킷) |
+| 좋아요·북마크·참여·함께 기도·차단 토글 POST | 60 / 60초 (공유 버킷) |
 
 - **초과 응답**: HTTP `429`, `Retry-After` 헤더, Spring 기본 `/error` JSON body
 - **Redis key prefix**: `rate-limit:` + `auth:login:ip:`·`auth:login:account:`·`auth:signup:ip:`·`comment:create:ip:`·`report:create:ip:`·`media:upload:ip:`·`content:create:ip:`·`interaction:toggle:ip:` + `{clientIp}`(계정 버킷만 email 기준)
