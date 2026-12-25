@@ -14,8 +14,10 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
+import org.springframework.test.web.servlet.put
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
 import java.util.UUID
 
 /** 공지·주보 상단 고정 — 스태프 전용 토글과 목록 상단 정렬 검증. */
@@ -43,7 +45,7 @@ class PostPinTest(
         users.saveAndFlush(admin)
     }
 
-    private fun savePost(category: String, seq: Long): String {
+    private fun savePost(category: String, seq: Long, authorUserId: Long? = null): String {
         val id = "pin-${UUID.randomUUID()}"
         posts.saveAndFlush(
             Post(
@@ -57,6 +59,7 @@ class PostPinTest(
                 comments = 0,
                 seq = seq,
                 category = category,
+                authorUserId = authorUserId,
             ),
         )
         return id
@@ -118,5 +121,29 @@ class PostPinTest(
         val postId = savePost(PostCategory.NOTICE, seq = 1)
         pin(postId, true, bearer = userToken).andExpect { status { isForbidden() } }
         pin(postId, true, bearer = null).andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `고정된 공지를 나눔으로 바꾸면 고정이 풀린다`() {
+        val postId = savePost(PostCategory.NOTICE, seq = 1, authorUserId = 4)
+        pin(postId, true).andExpect { status { isOk() } }
+
+        mvc.put("/api/posts/$postId") {
+            headers { add("Authorization", "Bearer $adminToken") }
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"text":"본문","category":"SHARING"}"""
+        }.andExpect { status { isOk() } }
+
+        assertThat(posts.findById(postId).orElseThrow().pinnedAt).isNull()
+    }
+
+    @Test
+    fun `삭제된 공지는 고정할 수 없다 - 404`() {
+        val postId = savePost(PostCategory.NOTICE, seq = 1)
+        posts.findById(postId).orElseThrow().let {
+            it.deletedAt = Instant.now()
+            posts.saveAndFlush(it)
+        }
+        pin(postId, true).andExpect { status { isNotFound() } }
     }
 }

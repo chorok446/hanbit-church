@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
 import java.util.UUID
 
 @SpringBootTest
@@ -206,5 +207,27 @@ class PostCommentReplyTest(
             .andExpect { status { isNotFound() } }
         createComment(postId, "답글", parentId = otherParent)
             .andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `교인만 공개·숨김 게시글의 댓글 위치는 볼 수 없는 사람에게 404`() {
+        // 회귀 가드: 상세·댓글 목록은 막혀 있었지만 위치 조회로 비공개 글의 댓글 존재를 확인할 수 있었다.
+        val postId = savePost()
+        val commentId = idOf(
+            createComment(postId, "댓글").andExpect { status { isCreated() } }.andReturn().response.contentAsString,
+        )
+        fun location(bearer: String?) = mvc.get("/api/posts/$postId/comments/$commentId/page") {
+            if (bearer != null) headers { add("Authorization", "Bearer $bearer") }
+        }
+
+        val post = posts.findById(postId).orElseThrow()
+        post.visibility = PostVisibility.MEMBERS
+        posts.saveAndFlush(post)
+        location(null).andExpect { status { isNotFound() } }
+        location(replierToken).andExpect { status { isOk() } }
+
+        post.hiddenAt = Instant.now()
+        posts.saveAndFlush(post)
+        location(replierToken).andExpect { status { isNotFound() } }
     }
 }

@@ -546,6 +546,9 @@ class PostService(
         val post = repo.findById(postId).orElseThrow {
             ResponseStatusException(HttpStatus.NOT_FOUND, "post $postId not found")
         }
+        if (post.deletedAt != null) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "post $postId not found")
+        }
         if (post.category !in PostCategory.ADMIN_ONLY) {
             badRequest("공지·주보만 고정할 수 있습니다.")
         }
@@ -616,10 +619,9 @@ class PostService(
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "not the author")
         }
         val category = normalizeCategory(req.category)
-        // 공지·주보로 바꾸는 것뿐 아니라 이미 공지·주보인 글의 수정도 관리자만 가능하다.
-        if (post.category in PostCategory.ADMIN_ONLY || category in PostCategory.ADMIN_ONLY) {
-            requireAdminForOfficialCategory(category.takeIf { it in PostCategory.ADMIN_ONLY } ?: post.category)
-        }
+        // 공지·주보·설교로 바꾸는 것뿐 아니라 이미 그 카테고리인 글의 수정도 스태프만 가능하다(작성과 같은 기준).
+        requireAdminForOfficialCategory(post.category)
+        requireAdminForOfficialCategory(category)
         // 익명 글은 기도 카테고리를 벗어날 수 없다(익명 플래그는 불변 — 마스킹 원칙 유지).
         if (post.anonymous && category != PostCategory.PRAYER) {
             badRequest("익명 게시글은 기도 카테고리에서만 유지할 수 있습니다.")
@@ -635,6 +637,8 @@ class PostService(
         post.images = protectImagesIfMembers(fields.images, post.visibility)
         post.eventId = fields.eventId
         post.category = category
+        // 고정은 공지·주보에서만 의미가 있다 — 다른 카테고리로 옮긴 글이 목록 상단에 남지 않게 푼다.
+        if (category !in PostCategory.ADMIN_ONLY) post.pinnedAt = null
         post.attachments = attachments
         post.updatedAt = Instant.now(clock)
         return post.toResponse(

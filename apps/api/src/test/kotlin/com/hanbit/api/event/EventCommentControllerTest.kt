@@ -472,4 +472,18 @@ class EventCommentControllerTest(
         mvc.get("/api/events/$eventId/comments").andExpect { status { isNotFound() } }
         assertThat(commentRepo.existsById(otherComment)).isTrue()
     }
+
+    @Test
+    fun `숨김 행사의 댓글 위치는 개설자만 조회할 수 있다`() {
+        val eventId = saveEvent()
+        val commentId = saveComment(eventId)
+        val event = eventRepo.findById(eventId).orElseThrow()
+        event.hiddenAt = Instant.now()
+        eventRepo.saveAndFlush(event)
+
+        commentLocation(eventId, commentId).andExpect { status { isNotFound() } }
+        mvc.get("/api/events/$eventId/comments/$commentId/page") {
+            headers { add("Authorization", "Bearer $ownerToken") }
+        }.andExpect { status { isOk() } }
+    }
 }
